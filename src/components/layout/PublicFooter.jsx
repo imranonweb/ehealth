@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Activity } from 'lucide-react';
+import { FooterContributors } from './FooterContributors';
 import './PublicLayout.css';
 
 export function PublicFooter() {
@@ -37,6 +37,8 @@ export function PublicFooter() {
           </div>
         </div>
       </div>
+
+      <FooterContributors />
 
       <div className="container footer-bottom">
         <p className="caption">© {new Date().getFullYear()} E-Health Platform. All rights reserved.</p>
