@@ -7,7 +7,6 @@ export function AuthCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [error, setError] = useState(null);
-  // Guard against React StrictMode double-invocation
   const processed = useRef(false);
 
   useEffect(() => {
@@ -15,23 +14,42 @@ export function AuthCallback() {
     processed.current = true;
 
     async function handleCallback() {
-      const code = searchParams.get('code');
+      const errorDesc = searchParams.get('error_description') || searchParams.get('error');
+      if (errorDesc) {
+        setError(errorDesc);
+        return;
+      }
 
-      if (!code) {
-        setError('No verification code found in the link. Please request a new confirmation email.');
+      const code = searchParams.get('code');
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const accessToken = hashParams.get('access_token');
+      const hashError = hashParams.get('error_description') || hashParams.get('error');
+
+      if (hashError) {
+        setError(hashError);
         return;
       }
 
       try {
-        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-
-        if (exchangeError) {
-          setError(exchangeError.message || 'Email verification failed. The link may have expired.');
+        if (code) {
+          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          if (exchangeError) {
+            setError(exchangeError.message || 'Email verification failed. The link may have expired.');
+            return;
+          }
+        } else if (accessToken) {
+          // Implicit flow already established session via detectSessionInUrl
+          const { data: { session }, error: sessErr } = await supabase.auth.getSession();
+          if (sessErr || !session) {
+            setError(sessErr?.message || 'Unable to verify authentication session.');
+            return;
+          }
+        } else {
+          setError('No verification code found in the link. Please request a new confirmation email.');
           return;
         }
 
-        // Sign out immediately — we only verified the email.
-        // The user will sign in deliberately on /login.
+        // Sign out immediately — email is confirmed; user signs in deliberately on /login
         await supabase.auth.signOut();
 
         navigate('/login', {
@@ -46,37 +64,48 @@ export function AuthCallback() {
     handleCallback();
   }, [navigate, searchParams]);
 
-  /* -- Error state */
   if (error) {
     return (
-      <div style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--bg-base)',
-        padding: '24px',
-      }}>
-        <div className="card" style={{
-          width: '100%',
-          maxWidth: 440,
-          padding: '40px 36px',
-          textAlign: 'center',
-          boxShadow: 'var(--shadow-md)',
-          border: '1px solid var(--border-default)',
-        }}>
-          <div style={{
-            width: 60, height: 60, borderRadius: '50%',
-            backgroundColor: 'var(--color-danger-bg)', color: 'var(--color-danger)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto 20px',
-          }}>
+      <div
+        style={{
+          minHeight: '100dvh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--bg-app)',
+          padding: '24px',
+        }}
+      >
+        <div
+          className="card"
+          style={{
+            width: '100%',
+            maxWidth: 440,
+            padding: '40px 36px',
+            textAlign: 'center',
+            boxShadow: 'var(--shadow-md)',
+            border: '1px solid var(--border-default)',
+          }}
+        >
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: 'var(--radius-lg)',
+              backgroundColor: 'var(--color-danger-bg)',
+              color: 'var(--color-danger)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+            }}
+          >
             <AlertCircle size={28} />
           </div>
           <h1 className="h2" style={{ fontSize: '1.25rem', marginBottom: 10 }}>
             Verification Failed
           </h1>
-          <p className="body-md text-muted" style={{ lineHeight: 1.6, marginBottom: 28 }}>
+          <p className="body-sm text-muted" style={{ lineHeight: 1.6, marginBottom: 28 }}>
             {error}
           </p>
           <Link to="/login" className="btn btn-primary btn-lg w-full">
@@ -87,40 +116,51 @@ export function AuthCallback() {
     );
   }
 
-  /* -- Loading state */
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'var(--bg-base)',
-      padding: '24px',
-    }}>
-      <div className="card" style={{
-        width: '100%',
-        maxWidth: 440,
-        padding: '40px 36px',
-        textAlign: 'center',
-        boxShadow: 'var(--shadow-md)',
-        border: '1px solid var(--border-default)',
-      }}>
-        <div style={{
-          width: 60, height: 60, borderRadius: '50%',
-          backgroundColor: 'var(--color-teal-bg)', color: 'var(--accent)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          margin: '0 auto 20px',
-        }}>
+    <div
+      style={{
+        minHeight: '100dvh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'var(--bg-app)',
+        padding: '24px',
+      }}
+    >
+      <div
+        className="card"
+        style={{
+          width: '100%',
+          maxWidth: 440,
+          padding: '40px 36px',
+          textAlign: 'center',
+          boxShadow: 'var(--shadow-md)',
+          border: '1px solid var(--border-default)',
+        }}
+      >
+        <div
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: 'var(--radius-lg)',
+            backgroundColor: 'var(--color-teal-bg)',
+            color: 'var(--accent-text)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            margin: '0 auto 20px',
+          }}
+        >
           <Activity size={28} />
         </div>
         <h1 className="h2" style={{ fontSize: '1.25rem', marginBottom: 10 }}>
           Verifying Your Email
         </h1>
-        <p className="body-md text-muted" style={{ lineHeight: 1.6, marginBottom: 24 }}>
-          Please wait while we confirm your email address...
+        <p className="body-sm text-muted" style={{ lineHeight: 1.6, marginBottom: 24 }}>
+          Please wait while we confirm your email address…
         </p>
         <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <Loader2 size={28} color="var(--accent)" style={{ animation: 'spin 1s linear infinite' }} />
+          <Loader2 size={28} color="var(--accent)" className="spin" />
         </div>
       </div>
     </div>

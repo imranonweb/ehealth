@@ -1,11 +1,11 @@
 /* Doctor Dashboard Styles */
-.stat-card {
+.doctor-dashboard .stat-card {
   display: flex;
   align-items: center;
   gap: var(--sp-4);
 }
 
-.stat-icon {
+.doctor-dashboard .stat-icon {
   width: 44px;
   height: 44px;
   border-radius: var(--radius-md);
@@ -15,19 +15,19 @@
   flex-shrink: 0;
 }
 
-.stat-info {
+.doctor-dashboard .stat-info {
   display: flex;
   flex-direction: column;
 }
 
-.stat-title {
+.doctor-dashboard .stat-title {
   font-size: 0.8125rem;
   color: var(--text-muted);
   font-weight: 500;
   margin-bottom: 2px;
 }
 
-.stat-value {
+.doctor-dashboard .stat-value {
   font-size: 1.5rem;
   font-weight: 800;
   color: var(--text-primary);

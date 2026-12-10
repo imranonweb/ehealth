@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FlaskConical, Upload, Users, Eye, ArrowRight, FileText, CheckCircle2 } from 'lucide-react';
+import { FlaskConical, Upload, Users, Eye, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { diagnosticsService } from '../../services/diagnosticsService';
 import { formatDate, formatPatientId, getInitials, stringToColor } from '../../lib/utils';
@@ -178,7 +178,7 @@ export function DiagnosticsDashboard() {
                           </div>
                           <div>
                             <Link
-                              to={`/diagnostics/upload-report?patientId=${encodeURIComponent(r.patient_id)}`}
+                              to={`/diagnostics/reports/new?patientId=${encodeURIComponent(r.patient_id)}`}
                               style={{
                                 fontWeight: 700,
                                 color: 'var(--text-primary)',
@@ -199,7 +199,7 @@ export function DiagnosticsDashboard() {
                               display: 'inline-block',
                               marginTop: 3,
                             }}>
-                              {formatPatientId(r.patient_id)}
+                              {formatPatientId(r.patient_identifier || r.patient_id)}
                             </span>
                           </div>
                         </div>

@@ -1,49 +1,74 @@
 import { useState } from 'react';
-import { Mail, MapPin, Send, CheckCircle2, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Mail, MapPin, Send, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
+import { supabase } from '../../lib/supabase';
+import { validateRequired, validateEmail } from '../../lib/validators';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PublicFooter } from '../../components/layout/PublicFooter';
+import { Button } from '../../components/ui/Button';
 
 export function Contact() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
-  const { success } = useToast();
+  const { success, error: toastError } = useToast();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const valErr =
+      validateRequired(form.name, 'Your name') ||
+      validateEmail(form.email) ||
+      validateRequired(form.subject, 'Subject') ||
+      validateRequired(form.message, 'Message');
+
+    if (valErr) {
+      toastError(valErr);
+      return;
+    }
+
     setLoading(true);
-    setTimeout(() => {
+    try {
+      const { error } = await supabase.from('contact_inquiries').insert([{
+        name: form.name.trim(),
+        email: form.email.trim(),
+        subject: form.subject.trim(),
+        message: form.message.trim(),
+      }]);
+
+      if (error) throw error;
+
       setSubmitted(true);
+      success('Inquiry saved! The engineering team will review your message.');
+    } catch (err) {
+      console.error('Contact inquiry failed:', err);
+      toastError(err?.message || 'Unable to submit inquiry right now. Please try again.');
+    } finally {
       setLoading(false);
-      success('Message sent! We will get back to you shortly.');
-    }, 600);
+    }
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: 'var(--bg-app)', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100dvh', backgroundColor: 'var(--bg-app)', display: 'flex', flexDirection: 'column' }}>
       <PublicNavbar />
 
-      {/* Main Content */}
-      <main className="container" style={{ padding: '80px var(--sp-6)', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <main className="container" style={{ padding: 'clamp(40px, 6vw, 80px) var(--sp-6)', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <div style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto 48px' }}>
-          <span className="label">Institutional Contact</span>
-          <h1 className="h1" style={{ margin: '8px 0 12px' }}>Secure Inquiries</h1>
+          <span className="label">Project &amp; Institutional Inquiries</span>
+          <h1 className="h1" style={{ margin: '8px 0 12px' }}>Contact the E-Health Team</h1>
           <p className="page-sub">
-            Have questions about clinical integrations, technical architecture, or onboarding your institution? Reach out securely using the form below.
+            Have questions about provider onboarding, technical architecture, or academic evaluation? Submit an inquiry below.
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr)', gap: 48, width: '100%', maxWidth: 960 }}>
-          {/* Institutional Info Card */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
+        <div className="grid-2" style={{ gap: 'var(--sp-8)', width: '100%', maxWidth: 960, alignItems: 'start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
                 <MapPin size={20} color="var(--accent)" />
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Headquarters</h3>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Project Location</h3>
               </div>
               <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', paddingLeft: 32 }}>
-                E-Health Foundation<br />
+                E-Health Capstone Team<br />
                 Dhaka, Bangladesh
               </div>
             </div>
@@ -51,37 +76,41 @@ export function Contact() {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
                 <Mail size={20} color="var(--accent)" />
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Email Support</h3>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Project Repository &amp; Support</h3>
               </div>
               <div style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', paddingLeft: 32 }}>
-                <a href="mailto:inquiries@ehealth.org.bd" style={{ color: 'var(--accent)', fontWeight: 600, textDecoration: 'none' }}>
-                  inquiries@ehealth.org.bd
+                <a
+                  href="https://github.com/imranonweb/ehealth"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: 'var(--accent-text)', fontWeight: 600, textDecoration: 'none' }}
+                >
+                  github.com/imranonweb/ehealth
                 </a>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                  Institutional &amp; Technical Support Desk
+                  Open-Source Engineering &amp; Provider Onboarding Desk
                 </div>
               </div>
             </div>
 
-            <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 24, marginTop: 8 }}>
+            <div style={{ borderTop: '1px solid var(--border-default)', paddingTop: 24, marginTop: 4 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                 <ShieldCheck size={18} color="var(--accent)" />
                 <h3 style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>Security Standard</h3>
               </div>
               <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
-                E-Health is designed around zero-trust medical record isolation: strictly no client-side role self-elevation, authenticated database RLS, and short-lived signed document URLs.
+                E-Health enforces database-level Row-Level Security (RLS), patient-only public signup, explicit consent governance, and short-lived signed document URLs.
               </p>
             </div>
           </div>
 
-          {/* Inquiry Form */}
           <div className="card" style={{ padding: 'var(--sp-8)', backgroundColor: 'var(--bg-surface)' }}>
             {submitted ? (
               <div style={{ textAlign: 'center', padding: '40px 0' }}>
                 <CheckCircle2 size={48} color="var(--color-success)" style={{ margin: '0 auto 16px' }} />
-                <h3 className="h3" style={{ marginBottom: 8 }}>Inquiry Received</h3>
+                <h3 className="h3" style={{ marginBottom: 8 }}>Inquiry Recorded</h3>
                 <p className="body-sm text-muted" style={{ marginBottom: 24 }}>
-                  Thank you for reaching out. We will review your message and reply promptly.
+                  Thank you for reaching out. Your inquiry has been persisted for review.
                 </p>
                 <button
                   type="button"
@@ -95,8 +124,9 @@ export function Contact() {
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                 <div className="form-row">
                   <div className="field">
-                    <label className="field-label">Your Name</label>
+                    <label htmlFor="contact-name" className="field-label">Your Name</label>
                     <input
+                      id="contact-name"
                       className="input"
                       type="text"
                       placeholder="Dr. / Mr. / Ms."
@@ -106,8 +136,9 @@ export function Contact() {
                     />
                   </div>
                   <div className="field">
-                    <label className="field-label">Email Address</label>
+                    <label htmlFor="contact-email" className="field-label">Email Address</label>
                     <input
+                      id="contact-email"
                       className="input"
                       type="email"
                       placeholder="name@domain.com"
@@ -119,11 +150,12 @@ export function Contact() {
                 </div>
 
                 <div className="field">
-                  <label className="field-label">Subject</label>
+                  <label htmlFor="contact-subject" className="field-label">Subject</label>
                   <input
+                    id="contact-subject"
                     className="input"
                     type="text"
-                    placeholder="Institutional Onboarding / Technical Architecture"
+                    placeholder="Institutional Onboarding / Technical Question"
                     value={form.subject}
                     onChange={(e) => setForm({ ...form, subject: e.target.value })}
                     required
@@ -131,10 +163,11 @@ export function Contact() {
                 </div>
 
                 <div className="field">
-                  <label className="field-label">Message</label>
+                  <label htmlFor="contact-message" className="field-label">Message</label>
                   <textarea
+                    id="contact-message"
                     className="textarea"
-                    placeholder="Describe your query or institutional requirements..."
+                    placeholder="Describe your query or institutional onboarding details..."
                     value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
                     style={{ minHeight: 120 }}
@@ -142,9 +175,16 @@ export function Contact() {
                   />
                 </div>
 
-                <button type="submit" className="btn btn-primary btn-lg" disabled={loading} style={{ marginTop: 12, alignSelf: 'flex-start' }}>
-                  <Send size={16} /> {loading ? 'Sending Request…' : 'Submit Inquiry'}
-                </button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  isLoading={loading}
+                  loadingLabel="Submitting Inquiry…"
+                  style={{ marginTop: 8, alignSelf: 'flex-start' }}
+                >
+                  <Send size={16} /> Submit Inquiry
+                </Button>
               </form>
             )}
           </div>

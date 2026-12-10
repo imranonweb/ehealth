@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Users, Search, ChevronRight, BedDouble, UserPlus, Clock, ShieldX, ShieldCheck } from 'lucide-react';
 import { usePatientSearch } from '../../hooks/usePatientSearch';
 import { CreatePatientForm } from '../../components/forms/CreatePatientForm';
@@ -12,10 +12,14 @@ import { supabase } from '../../lib/supabase';
 
 export function HospitalPatients() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { profile } = useAuth();
   const { query, results, loading, search } = usePatientSearch();
   const [showCreatePatient, setShowCreatePatient] = useState(false);
   const [orgId, setOrgId] = useState(null);
+
+  const profileId = profile?.id;
+  const profileRole = profile?.role;
 
   // Map of patient profile UUID -> relationship { id, status }
   const [relMap, setRelMap] = useState({});
@@ -24,30 +28,37 @@ export function HospitalPatients() {
   // Selected patient for access request modal
   const [requestTarget, setRequestTarget] = useState(null);
 
+  useEffect(() => {
+    const initialQuery = searchParams.get('q');
+    if (initialQuery) {
+      search(initialQuery);
+    }
+  }, [searchParams, search]);
+
   // Resolve org ID
   useEffect(() => {
-    if (!profile?.id) return;
+    if (!profileId) return;
     supabase
       .from('organizations')
       .select('id')
-      .eq('profile_id', profile.id)
+      .eq('profile_id', profileId)
       .maybeSingle()
       .then(({ data }) => {
         if (data?.id) setOrgId(data.id);
       });
-  }, [profile?.id]);
+  }, [profileId]);
 
   // Fetch relationships for the current search result set
   const fetchRelationships = useCallback(async (patientIds) => {
-    if (!patientIds || !patientIds.length || !profile?.id) return;
+    if (!patientIds || !patientIds.length || !profileId) return;
     setRelLoading(true);
     try {
       let currentOrgId = orgId;
-      if (!currentOrgId && (profile.role === 'hospital' || profile.role === 'diagnostics')) {
+      if (!currentOrgId && (profileRole === 'hospital' || profileRole === 'diagnostics')) {
         const { data: orgData } = await supabase
           .from('organizations')
           .select('id')
-          .eq('profile_id', profile.id)
+          .eq('profile_id', profileId)
           .maybeSingle();
         currentOrgId = orgData?.id || null;
         if (currentOrgId) setOrgId(currentOrgId);
@@ -59,9 +70,9 @@ export function HospitalPatients() {
         .in('patient_profile_id', patientIds);
 
       if (currentOrgId) {
-        queryBuilder = queryBuilder.or(`organization_id.eq.${currentOrgId},provider_profile_id.eq.${profile.id}`);
+        queryBuilder = queryBuilder.or(`organization_id.eq.${currentOrgId},provider_profile_id.eq.${profileId}`);
       } else {
-        queryBuilder = queryBuilder.eq('provider_profile_id', profile.id);
+        queryBuilder = queryBuilder.eq('provider_profile_id', profileId);
       }
 
       const { data, error } = await queryBuilder.order('created_at', { ascending: false });
@@ -74,7 +85,7 @@ export function HospitalPatients() {
       (data || []).forEach((rel) => {
         // Enforce strict organization / provider scoping
         const belongsToThisOrg = currentOrgId && rel.organization_id === currentOrgId;
-        const belongsToThisProvider = rel.provider_profile_id === profile.id;
+        const belongsToThisProvider = rel.provider_profile_id === profileId;
         if (!belongsToThisOrg && !belongsToThisProvider) return;
 
         const prev = map[rel.patient_profile_id];
@@ -88,13 +99,15 @@ export function HospitalPatients() {
     } finally {
       setRelLoading(false);
     }
-  }, [profile?.id, profile?.role, orgId]);
+  }, [profileId, profileRole, orgId]);
 
   useEffect(() => {
     if (results.length > 0) {
-      fetchRelationships(results.map((p) => p.id));
+      Promise.resolve().then(() => {
+        fetchRelationships(results.map((p) => p.id));
+      });
     } else {
-      setRelMap({});
+      Promise.resolve().then(() => setRelMap({}));
     }
   }, [results, fetchRelationships]);
 

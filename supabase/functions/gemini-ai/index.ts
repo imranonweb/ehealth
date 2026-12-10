@@ -1,85 +1,161 @@
-// Supabase Edge Function: gemini-ai
-// Invoked securely by authorized frontend clients with JWT.
-// Server-side only: uses Deno.env.get('GEMINI_API_KEY') to communicate with Gemini API.
-
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') || '*';
+const MAX_INPUT_CHARS = 2000;
+const ALLOWED_ACTIONS = new Set(['explain_term', 'explain_prescription', 'explain_report']);
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
+function buildSystemInstruction(action: string, language: string): string {
+  const languageDirective =
+    language === 'bn'
+      ? 'Respond in clear, compassionate, everyday Bengali (Bangla) suitable for patients in Bangladesh, keeping unavoidable clinical abbreviations or drug names in brackets.'
+      : 'Respond in clear, compassionate, everyday English.';
+
+  const taskFocus =
+    action === 'explain_prescription'
+      ? 'Break down medication purposes, common dosing schedules (e.g., 1+0+1 means morning and night), meal instructions, and general precautions.'
+      : action === 'explain_report'
+      ? 'Explain what the diagnostic laboratory parameters generally measure and what typical reference concepts mean in plain terms.'
+      : 'Define the medical term, condition, or clinical abbreviation in simple patient-friendly language.';
+
+  return [
+    'You are an educational healthcare assistant for E-Health Bangladesh.',
+    taskFocus,
+    languageDirective,
+    'Strict safety rules:',
+    '1. Never diagnose a medical condition or claim a test result is definitively normal or abnormal without physician review.',
+    '2. Never prescribe medications, change dosages, or advise stopping any prescribed treatment.',
+    '3. Keep the explanation concise (under 200 words), structured, and encourage verifying with the treating physician.',
+  ].join(' ');
+}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  if (req.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed' }, 405);
+  }
+
   try {
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: 'Missing authorization header' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return jsonResponse({ error: 'Unauthorized: missing bearer token' }, 401);
     }
 
-    const { action, text, term, recordType } = await req.json();
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return jsonResponse({ error: 'Server authentication environment is not configured' }, 500);
+    }
+
+    const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    });
+
+    const { data: userData, error: authError } = await supabaseClient.auth.getUser();
+    if (authError || !userData?.user) {
+      return jsonResponse({ error: 'Unauthorized: invalid or expired session' }, 401);
+    }
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return jsonResponse({ error: 'Invalid JSON request body' }, 400);
+    }
+
+    const action = typeof body.action === 'string' ? body.action : '';
+    if (!ALLOWED_ACTIONS.has(action)) {
+      return jsonResponse({ error: 'Unsupported action type' }, 400);
+    }
+
+    const language = body.language === 'bn' ? 'bn' : 'en';
+    const rawInput = action === 'explain_term' ? body.term : body.text;
+    const input = typeof rawInput === 'string' ? rawInput.trim() : '';
+
+    if (!input) {
+      return jsonResponse({ error: 'Input text or medical term is required' }, 400);
+    }
+
+    if (input.length > MAX_INPUT_CHARS) {
+      return jsonResponse(
+        { error: `Input exceeds maximum length of ${MAX_INPUT_CHARS} characters` },
+        400
+      );
+    }
 
     const apiKey = Deno.env.get('GEMINI_API_KEY');
     if (!apiKey) {
-      return new Response(
-        JSON.stringify({
-          error: 'GEMINI_API_KEY is not configured on the Supabase Edge Function environment.',
-          isConfigured: false,
+      return jsonResponse({ error: 'Live AI service is not configured on the server' }, 503);
+    }
+
+    const userPrompt =
+      action === 'explain_term'
+        ? `Please explain this medical term for a patient:\n\n${input}`
+        : action === 'explain_prescription'
+        ? `Please explain these prescription instructions for a patient without altering doses:\n\n${input}`
+        : `Please explain these diagnostic report findings for a patient without diagnosing:\n\n${input}`;
+
+    const geminiRes = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: buildSystemInstruction(action, language) }],
+          },
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.25,
+            maxOutputTokens: 512,
+          },
         }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      }
+    );
+
+    if (!geminiRes.ok) {
+      const errText = await geminiRes.text().catch(() => '');
+      console.error('[gemini-ai] Upstream Gemini error:', geminiRes.status, errText);
+      return jsonResponse({ error: 'Upstream AI explanation service failed' }, 502);
     }
-
-    let prompt = '';
-    const systemInstruction = `You are E-Health Clinical Assistant, an educational medical assistant for patients.
-Rules:
-1. Explain medical terms, dosage timings, and test reference ranges in calm, clear plain language.
-2. NEVER make a diagnosis or prescribe treatments.
-3. NEVER tell a patient to stop, start, or change medication dosages.
-4. Always end with: "Disclaimer: This explanation is for educational purposes only. Always consult your attending doctor regarding your medical care."`;
-
-    if (action === 'explain_term') {
-      prompt = `${systemInstruction}\n\nPlease explain the medical term "${term}" in simple, reassuring language for a patient.`;
-    } else if (action === 'explain_prescription') {
-      prompt = `${systemInstruction}\n\nHere is a prescription note:\n"${text}"\n\nExplain what the medicines generally do, what the schedule instructions mean, and standard precautions.`;
-    } else if (action === 'explain_report') {
-      prompt = `${systemInstruction}\n\nHere are lab findings:\n"${text}"\n\nExplain what these tests measure and general physiological ranges in plain terms.`;
-    } else {
-      prompt = `${systemInstruction}\n\nPlease explain this medical text:\n"${text}"`;
-    }
-
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-
-    const geminiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-      }),
-    });
 
     const geminiData = await geminiRes.json();
-    const explanation = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated.';
+    const explanation =
+      geminiData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        explanation,
-        disclaimer: 'AI-generated information is for educational purposes only. Always verify medical information with your healthcare professional and the original medical document.',
-      }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    if (!explanation) {
+      return jsonResponse({ error: 'Upstream AI returned an empty response' }, 502);
+    }
+
+    return jsonResponse({
+      explanation,
+      disclaimer:
+        'Educational assistance only. Always verify with a qualified healthcare professional.',
+    });
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err.message || 'Internal AI service error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    console.error('[gemini-ai] Edge Function Error:', err);
+    return jsonResponse({ error: 'Unexpected AI service error' }, 500);
   }
 });

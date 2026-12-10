@@ -1,42 +1,21 @@
 import { supabase } from '../lib/supabase';
+import { normalizePatientProfile } from '../lib/utils';
 
 export const searchService = {
   /**
    * Comprehensive patient search for healthcare provider roles.
-   *
-   * Strategy (ordered by reliability):
-   *   1. search_patients_for_provider RPC — SECURITY DEFINER function that
-   *      bypasses the RLS deadlock. Searches by Health ID (partial),
-   *      full name (partial), and phone (prefix). Returns minimal identity
-   *      fields only. THIS IS THE PRIMARY SEARCH PATH.
-   *
-   *   2. lookup_patient_by_identifier RPC (fallback) — exact/partial Health ID
-   *      match via the original SECURITY DEFINER function.
-   *
-   * The previous Step 2 (direct patient_profiles query) and Step 3 (direct
-   * profiles query) have been REMOVED because they are silently blocked by
-   * RLS for provider roles — providers cannot SELECT patient profiles without
-   * a pre-existing active relationship (which is exactly the deadlock we're
-   * fixing). Keeping those steps gave false confidence while returning empty
-   * results every time.
-   *
-   * @param {string} query   - Search string (name, Health ID, or phone)
-   * @param {object} options - { limit: number }
-   * @returns {Promise<Array>} Array of patient identity objects
+   * Uses SECURITY DEFINER RPCs to discover patients without pre-existing
+   * relationship PII leakage.
    */
   async searchPatients(query, { limit = 20 } = {}) {
     if (!query || !query.trim()) return [];
 
     const raw = query.trim();
-    if (raw.length < 2) return [];
+    if (raw.length < 3) return [];
 
     try {
       const patientMap = new Map();
 
-      // ── PRIMARY PATH: search_patients_for_provider RPC ────────────────
-      // This SECURITY DEFINER function bypasses the RLS deadlock.
-      // It checks that the caller is an authenticated provider role,
-      // then searches profiles + patient_profiles with no RLS restriction.
       try {
         const { data: rpcData, error: rpcErr } = await supabase.rpc(
           'search_patients_for_provider',
@@ -44,9 +23,8 @@ export const searchService = {
         );
 
         if (rpcErr) {
-          // Log for debugging but don't surface the raw Postgres error to UI
           console.warn('[searchService] search_patients_for_provider error:', rpcErr.message);
-        } else if (rpcData && Array.isArray(rpcData)) {
+        } else if (Array.isArray(rpcData)) {
           rpcData.forEach((p) => {
             if (p?.id && !patientMap.has(p.id)) {
               patientMap.set(p.id, {
@@ -54,9 +32,10 @@ export const searchService = {
                 full_name: p.full_name,
                 patient_identifier: p.patient_identifier,
                 gender: p.gender,
+                is_registered: Boolean(p.is_registered),
                 phone: p.phone || null,
                 email: p.email || null,
-                date_of_birth: null, // Not returned by search RPC (privacy)
+                date_of_birth: null,
               });
             }
           });
@@ -65,9 +44,6 @@ export const searchService = {
         console.warn('[searchService] search_patients_for_provider exception:', rpcEx);
       }
 
-      // ── FALLBACK: lookup_patient_by_identifier RPC ────────────────────
-      // Used as additional coverage for exact/partial Health ID queries.
-      // Results are merged; duplicates are deduplicated by patient ID.
       if (patientMap.size < limit) {
         try {
           const { data: idData, error: idErr } = await supabase.rpc(
@@ -75,7 +51,7 @@ export const searchService = {
             { p_identifier: raw.toUpperCase() }
           );
 
-          if (!idErr && idData && Array.isArray(idData)) {
+          if (!idErr && Array.isArray(idData)) {
             idData.forEach((p) => {
               const pid = p.patient_profile_id || p.id;
               if (pid && !patientMap.has(pid)) {
@@ -84,6 +60,7 @@ export const searchService = {
                   full_name: p.full_name,
                   patient_identifier: p.patient_identifier,
                   gender: p.gender,
+                  is_registered: true,
                   phone: null,
                   email: null,
                   date_of_birth: null,
@@ -92,7 +69,6 @@ export const searchService = {
             });
           }
         } catch (idEx) {
-          // Fallback failed — primary result is still valid, continue
           console.warn('[searchService] lookup_patient_by_identifier exception:', idEx);
         }
       }
@@ -106,28 +82,24 @@ export const searchService = {
 
   /**
    * Search by exact or partial patient identifier string.
-   * Returns the best single match or null.
-   *
-   * @param {string} patientId - Health ID string (e.g. "P-9824F1A2" or "9824F1A2")
-   * @returns {Promise<object|null>}
    */
   async searchByPatientId(patientId) {
-    if (!patientId) return null;
+    if (!patientId || patientId.trim().length < 3) return null;
 
     try {
       const { data, error } = await supabase.rpc('lookup_patient_by_identifier', {
         p_identifier: patientId.trim().toUpperCase(),
       });
 
-      if (!error && data && data.length > 0) {
+      if (!error && Array.isArray(data) && data.length > 0) {
         const p = data[0];
         return {
           id: p.patient_profile_id || p.id,
           full_name: p.full_name,
           patient_identifier: p.patient_identifier,
           gender: p.gender,
-          phone: p.phone || null,
-          email: p.email || null,
+          phone: null,
+          email: null,
           date_of_birth: null,
         };
       }
@@ -135,36 +107,29 @@ export const searchService = {
       console.warn('[searchService] searchByPatientId RPC error:', e);
     }
 
-    // Fallback: try the full search
     const matches = await this.searchPatients(patientId, { limit: 1 });
     return matches.length > 0 ? matches[0] : null;
   },
 
   /**
    * Get patient profile by UUID.
-   * Used by forms that receive a patientId from URL query params.
-   *
-   * Tries the search_patients_for_provider RPC first (which can match by UUID
-   * when the Health ID is not known), then falls back to a profiles select
-   * (which will succeed only if the provider already has an active relationship,
-   * or if RLS has been relaxed for the caller's role).
-   *
-   * @param {string} id - Patient profile UUID
-   * @returns {Promise<object|null>}
+   * Tries full authorized profile first; falls back to minimal identity RPC
+   * so pre-consent detail pages can display the Consent Request gate.
    */
   async getPatientById(id) {
     if (!id) return null;
 
     try {
-      // First try: direct profiles select (works if relationship already exists)
       const { data, error } = await supabase
         .from('profiles')
         .select(`
-          id, full_name, email, phone, gender, date_of_birth,
+          id, full_name, email, phone, gender, date_of_birth, blood_group,
           patient_profiles (
             patient_identifier,
             blood_group,
-            allergies
+            allergies,
+            emergency_contact,
+            is_registered
           )
         `)
         .eq('id', id)
@@ -172,6 +137,7 @@ export const searchService = {
         .maybeSingle();
 
       if (!error && data) {
+        const pp = normalizePatientProfile(data);
         return {
           id: data.id,
           full_name: data.full_name,
@@ -179,39 +145,31 @@ export const searchService = {
           phone: data.phone,
           gender: data.gender,
           date_of_birth: data.date_of_birth,
-          patient_identifier: data.patient_profiles?.[0]?.patient_identifier || null,
-          blood_group: data.patient_profiles?.[0]?.blood_group || null,
-          allergies: data.patient_profiles?.[0]?.allergies || null,
+          patient_profiles: data.patient_profiles,
+          ...pp,
         };
       }
 
-      // Fallback: try patient_profiles table (also RLS-gated, but try anyway)
-      const { data: patProfile } = await supabase
-        .from('patient_profiles')
-        .select(`
-          profile_id,
-          patient_identifier,
-          blood_group,
-          allergies,
-          profile:profile_id (
-            id, full_name, email, phone, gender, date_of_birth
-          )
-        `)
-        .eq('profile_id', id)
-        .maybeSingle();
+      // Pre-consent or walk-in fallback via SECURITY DEFINER RPC
+      const { data: rpcRows, error: rpcErr } = await supabase.rpc(
+        'get_patient_minimal_identity',
+        { p_patient_id: id }
+      );
 
-      if (patProfile?.profile) {
-        const p = patProfile.profile;
+      if (!rpcErr && Array.isArray(rpcRows) && rpcRows.length > 0) {
+        const row = rpcRows[0];
         return {
-          id: p.id,
-          full_name: p.full_name,
-          email: p.email,
-          phone: p.phone,
-          gender: p.gender,
-          date_of_birth: p.date_of_birth,
-          patient_identifier: patProfile.patient_identifier,
-          blood_group: patProfile.blood_group,
-          allergies: patProfile.allergies,
+          id: row.id,
+          full_name: row.full_name,
+          patient_identifier: row.patient_identifier,
+          gender: row.gender,
+          is_registered: Boolean(row.is_registered),
+          email: null,
+          phone: null,
+          date_of_birth: null,
+          blood_group: null,
+          allergies: null,
+          emergency_contact: null,
         };
       }
 

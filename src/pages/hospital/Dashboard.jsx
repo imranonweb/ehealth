@@ -76,12 +76,18 @@ export function HospitalDashboard() {
       </div>
 
       {/* Stats Ribbon */}
-      <div className="grid-2" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
+      <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <StatCard
           icon={BedDouble}
           label="Total Recorded Admissions"
           value={loading ? '…' : stats.totalVisits}
           tone="teal"
+        />
+        <StatCard
+          icon={Activity}
+          label="Encounters This Month"
+          value={loading ? '…' : stats.thisMonth}
+          tone="purple"
         />
         <StatCard
           icon={Pill}
@@ -203,7 +209,7 @@ export function HospitalDashboard() {
                               display: 'inline-block',
                               marginTop: 3,
                             }}>
-                              {formatPatientId(v.patient_id)}
+                              {formatPatientId(v.patient_identifier || v.patient_id)}
                             </span>
                           </div>
                         </div>
@@ -222,9 +228,9 @@ export function HospitalDashboard() {
                         <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.875rem' }}>
                           {v.department || 'General Medicine'}
                         </div>
-                        {v.doctor_name && (
+                        {v.doctor?.full_name && (
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                            Dr. {v.doctor_name}
+                            {v.doctor.full_name}
                           </div>
                         )}
                       </td>

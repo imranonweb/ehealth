@@ -5,46 +5,26 @@ export const storageService = {
   /**
    * Upload a file to the medical-records bucket.
    * Path: patients/{patientId}/{category}/{filename}
-   *
-   * Automatically ensures an active provider-patient relationship BEFORE
-   * initiating the storage upload, so the Storage RLS policy
-   * `storage_insert_authorized_providers_only` evaluates to TRUE.
    */
-  async uploadFile(file, patientId, category = 'general', orgId = null) {
-    // 1. Validate file
+  async uploadFile(file, patientId, category = 'general') {
     if (!file) throw new Error('No file provided');
+    if (!patientId) throw new Error('Patient ID is required for storage upload');
 
     const ext = (file.name?.split('.').pop() || '').toLowerCase();
     const isTypeAllowed = ALLOWED_FILE_TYPES.includes(file.type);
     const isExtAllowed = ALLOWED_FILE_EXTENSIONS.includes(`.${ext}`);
 
-    if (!isTypeAllowed && !isExtAllowed) {
-      throw new Error('File must be PDF, JPG, JPEG, PNG, or WEBP');
+    if (!isTypeAllowed || !isExtAllowed) {
+      throw new Error('File must be a valid PDF, JPG, JPEG, PNG, or WEBP document');
     }
     if (file.size > MAX_FILE_SIZE) {
       throw new Error('File size must be under 10 MB');
     }
 
-    // 2. Ensure relationship before storage upload so RLS checks pass
-    try {
-      const { error: rpcErr } = await supabase.rpc('ensure_clinical_relationship', {
-        p_patient_id: patientId,
-        p_org_id: orgId || null,
-      });
-
-      if (rpcErr) {
-        // Fallback if 008 RPC is not yet applied in Supabase
-        await supabase.rpc('create_provider_relationship', {
-          p_patient_id: patientId,
-          p_org_id: orgId || null,
-        }).catch(() => {});
-      }
-    } catch (relEx) {
-      console.warn('[storageService] ensure_clinical_relationship warning:', relEx);
-    }
-
-    // 3. Sanitize filename & upload
-    const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const randomPart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const safeName = `${Date.now()}_${randomPart}.${ext}`;
     const path = `patients/${patientId}/${category}/${safeName}`;
 
     const { data, error } = await supabase.storage
@@ -58,7 +38,7 @@ export const storageService = {
     if (error) {
       if (error.statusCode === '400' || error.message?.toLowerCase().includes('row-level security') || error.message?.toLowerCase().includes('policy')) {
         throw new Error(
-          'Storage Authorization Error: Unable to upload attachment. Please ensure you are logged in with an active provider account.'
+          'Storage Authorization Error: Active patient consent is required before uploading attachments.'
         );
       }
       throw error;
@@ -68,23 +48,24 @@ export const storageService = {
   },
 
   /**
-   * Get a signed URL to view/download a file (valid for 1 hour).
+   * Get a short-lived signed URL to view/download a file (5 minutes).
    */
   async getSignedUrl(path) {
     if (!path) throw new Error('No path provided');
 
     const { data, error } = await supabase.storage
       .from('medical-records')
-      .createSignedUrl(path, 3600); // 1 hour
+      .createSignedUrl(path, 300);
 
     if (error) throw error;
     return data.signedUrl;
   },
 
   /**
-   * Delete a file from storage.
+   * Delete a file from storage (best-effort rollback).
    */
   async deleteFile(path) {
+    if (!path) return;
     const { error } = await supabase.storage
       .from('medical-records')
       .remove([path]);
@@ -93,7 +74,7 @@ export const storageService = {
   },
 
   /**
-   * Create a document record in the documents table.
+   * Create a document metadata record in the documents table.
    */
   async createDocumentRecord({ patientId, uploadedBy, recordType, recordId, storagePath, fileName, mimeType, fileSize }) {
     const { data, error } = await supabase

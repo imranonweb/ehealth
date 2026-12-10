@@ -5,24 +5,20 @@
 
 export const ALLOWED_FILE_TYPES = [
   'application/pdf',
-  'application/x-pdf',
   'image/jpeg',
   'image/jpg',
   'image/png',
   'image/webp',
-  'image/gif',
-  'image/bmp',
-  'image/svg+xml',
 ];
 
-export const ALLOWED_FILE_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg'];
+export const ALLOWED_FILE_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp'];
 
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 export function validateEmail(email) {
   if (!email) return 'Email is required';
   const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!re.test(email)) return 'Please enter a valid email address';
+  if (!re.test(String(email).trim())) return 'Please enter a valid email address';
   return null;
 }
 
@@ -30,7 +26,9 @@ export function validatePassword(password) {
   if (!password) return 'Password is required';
   if (password.length < 8) return 'Password must be at least 8 characters';
   if (!/\d/.test(password)) return 'Password must contain at least one number';
-  if (!/[!@#$%^&*(),.?":{}|<>_\-+=]/.test(password)) return 'Password must contain at least one special character';
+  if (!/[!@#$%^&*(),.?":{}|<>_\-+=]/.test(password)) {
+    return 'Password must contain at least one special character';
+  }
   return null;
 }
 
@@ -41,9 +39,11 @@ export function validateRequired(value, fieldName) {
   return null;
 }
 
-export function validatePhone(phone) {
-  if (!phone) return 'Phone number is required';
-  const cleaned = phone.replace(/[\s\-()]/g, '');
+export function validatePhone(phone, { required = false } = {}) {
+  if (!phone || !String(phone).trim()) {
+    return required ? 'Phone number is required' : null;
+  }
+  const cleaned = String(phone).replace(/[\s\-()]/g, '');
   if (cleaned.length < 10 || cleaned.length > 15) return 'Please enter a valid phone number';
   if (!/^\+?\d+$/.test(cleaned)) return 'Phone number can only contain digits';
   return null;
@@ -57,21 +57,24 @@ export function validateDate(dateStr, fieldName = 'Date') {
 }
 
 export function validateDateNotFuture(dateStr, fieldName = 'Date') {
-  const base = validateDate(dateStr, fieldName);
-  if (base) return base;
-  if (new Date(dateStr) > new Date()) return `${fieldName} cannot be in the future`;
+  if (!dateStr) return null;
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return `Please enter a valid ${fieldName.toLowerCase()}`;
+  const todayEnd = new Date();
+  todayEnd.setHours(23, 59, 59, 999);
+  if (date > todayEnd) return `${fieldName} cannot be in the future`;
   return null;
 }
 
 export function validateFile(file) {
   if (!file) return 'Please select a file';
-  
+
   const ext = '.' + (file.name?.split('.').pop() || '').toLowerCase();
   const isTypeAllowed = ALLOWED_FILE_TYPES.includes(file.type);
   const isExtAllowed = ALLOWED_FILE_EXTENSIONS.includes(ext);
 
-  if (!isTypeAllowed && !isExtAllowed) {
-    return 'File must be a PDF or image (JPG, PNG, WEBP, etc.)';
+  if (!isTypeAllowed || !isExtAllowed) {
+    return 'File must be a valid PDF, JPG, PNG, or WEBP document';
   }
   if (file.size > MAX_FILE_SIZE) {
     return `File size must be under ${formatFileSize(MAX_FILE_SIZE)}`;

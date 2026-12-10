@@ -120,9 +120,9 @@ export const RECORD_TYPE_LABELS = {
  * Map record_type to color.
  */
 export const RECORD_TYPE_COLORS = {
-  prescription: '#3B82F6',
-  diagnostic_report: '#8B5CF6',
-  hospital_visit: '#0F766E',
+  prescription: 'var(--color-blue)',
+  diagnostic_report: 'var(--color-purple)',
+  hospital_visit: 'var(--color-teal)',
 };
 
 /**
@@ -155,4 +155,41 @@ export function formatPatientId(id) {
   if (/^P-[0-9A-F]{4,}$/i.test(s)) return s.toUpperCase();
   // UUID or raw hex — strip dashes, take first 8 chars, prefix with "P-"
   return `P-${s.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+}
+
+/**
+ * Normalize Supabase 1:1 or 1:N patient_profiles join payload.
+ * Because patient_profiles.profile_id is UNIQUE, PostgREST returns a single
+ * object rather than an array. This safely handles both shapes.
+ */
+export function normalizePatientProfile(patientOrNested) {
+  if (!patientOrNested) {
+    return {
+      patient_identifier: null,
+      blood_group: null,
+      allergies: null,
+      emergency_contact: null,
+      is_registered: false,
+    };
+  }
+  const nested = patientOrNested.patient_profiles ?? patientOrNested.patient_profile ?? patientOrNested;
+  const pp = Array.isArray(nested) ? nested[0] : nested;
+  return {
+    patient_identifier: pp?.patient_identifier ?? null,
+    blood_group: pp?.blood_group ?? patientOrNested.blood_group ?? null,
+    allergies: pp?.allergies ?? null,
+    emergency_contact: pp?.emergency_contact ?? null,
+    is_registered: Boolean(pp?.is_registered),
+  };
+}
+
+/**
+ * Strip PostgREST .or() syntax characters and LIKE wildcards from search inputs.
+ */
+export function sanitizePostgrestSearch(term) {
+  if (!term) return '';
+  return String(term)
+    .replace(/[%_\\,()."']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

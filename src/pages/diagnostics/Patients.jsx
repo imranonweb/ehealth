@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Users, Search, Upload, UserPlus, Clock, ShieldX, ShieldCheck } from 'lucide-react';
 import { usePatientSearch } from '../../hooks/usePatientSearch';
 import { CreatePatientForm } from '../../components/forms/CreatePatientForm';
@@ -12,43 +12,47 @@ import { supabase } from '../../lib/supabase';
 
 export function DiagnosticsPatients() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') || '';
   const { profile } = useAuth();
   const { query, results, loading, search } = usePatientSearch();
   const [showCreatePatient, setShowCreatePatient] = useState(false);
   const [orgId, setOrgId] = useState(null);
+  const profileId = profile?.id;
+  const profileRole = profile?.role;
 
-  // Map of patient profile UUID -> relationship { id, status }
   const [relMap, setRelMap] = useState({});
   const [relLoading, setRelLoading] = useState(false);
-
-  // Selected patient for access request modal
   const [requestTarget, setRequestTarget] = useState(null);
 
-  // Resolve organization ID for currently logged-in diagnostics account
   useEffect(() => {
-    if (!profile?.id) return;
+    if (initialQuery && initialQuery.length >= 3) {
+      Promise.resolve().then(() => search(initialQuery));
+    }
+  }, [initialQuery, search]);
+
+  useEffect(() => {
+    if (!profileId) return;
     supabase
       .from('organizations')
       .select('id')
-      .eq('profile_id', profile.id)
+      .eq('profile_id', profileId)
       .maybeSingle()
       .then(({ data }) => {
         if (data?.id) setOrgId(data.id);
       });
-  }, [profile?.id]);
+  }, [profileId]);
 
-  // Fetch relationships specifically belonging to THIS organization
   const fetchRelationships = useCallback(async (patientIds) => {
-    if (!patientIds || !patientIds.length || !profile?.id) return;
+    if (!patientIds || !patientIds.length || !profileId) return;
     setRelLoading(true);
     try {
-      // Ensure we have the current organization ID
       let currentOrgId = orgId;
-      if (!currentOrgId && (profile.role === 'diagnostics' || profile.role === 'hospital')) {
+      if (!currentOrgId && (profileRole === 'diagnostics' || profileRole === 'hospital')) {
         const { data: orgData } = await supabase
           .from('organizations')
           .select('id')
-          .eq('profile_id', profile.id)
+          .eq('profile_id', profileId)
           .maybeSingle();
         currentOrgId = orgData?.id || null;
         if (currentOrgId) setOrgId(currentOrgId);
@@ -59,11 +63,10 @@ export function DiagnosticsPatients() {
         .select('id, patient_profile_id, status, organization_id, provider_profile_id')
         .in('patient_profile_id', patientIds);
 
-      // Filter by organization_id if available, otherwise by provider_profile_id
       if (currentOrgId) {
-        queryBuilder = queryBuilder.or(`organization_id.eq.${currentOrgId},provider_profile_id.eq.${profile.id}`);
+        queryBuilder = queryBuilder.or(`organization_id.eq.${currentOrgId},provider_profile_id.eq.${profileId}`);
       } else {
-        queryBuilder = queryBuilder.eq('provider_profile_id', profile.id);
+        queryBuilder = queryBuilder.eq('provider_profile_id', profileId);
       }
 
       const { data, error } = await queryBuilder.order('created_at', { ascending: false });
@@ -74,9 +77,8 @@ export function DiagnosticsPatients() {
       const map = {};
       const rank = { active: 3, pending: 2, revoked: 1, expired: 0 };
       (data || []).forEach((rel) => {
-        // Enforce strict organization scoping: ignore relationships of other orgs
         const belongsToThisOrg = currentOrgId && rel.organization_id === currentOrgId;
-        const belongsToThisProvider = rel.provider_profile_id === profile.id;
+        const belongsToThisProvider = rel.provider_profile_id === profileId;
         if (!belongsToThisOrg && !belongsToThisProvider) return;
 
         const prev = map[rel.patient_profile_id];
@@ -90,14 +92,19 @@ export function DiagnosticsPatients() {
     } finally {
       setRelLoading(false);
     }
-  }, [profile?.id, profile?.role, orgId]);
+  }, [profileId, profileRole, orgId]);
 
   useEffect(() => {
-    if (results.length > 0) {
-      fetchRelationships(results.map((p) => p.id));
-    } else {
-      setRelMap({});
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (results.length > 0) {
+        fetchRelationships(results.map((p) => p.id));
+      } else {
+        setRelMap({});
+      }
+    });
+    return () => { active = false; };
   }, [results, fetchRelationships]);
 
   const handleRequestSent = (patientId, status) => {
@@ -111,7 +118,7 @@ export function DiagnosticsPatients() {
   };
 
   const handleUploadReport = (patient) => {
-    navigate(`/diagnostics/upload-report?patientId=${encodeURIComponent(patient.id)}`);
+    navigate(`/diagnostics/reports/new?patientId=${encodeURIComponent(patient.id)}`);
   };
 
   return (

@@ -2,11 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   Activity, Pill, Plus, ChevronLeft, Calendar, ShieldCheck, Lock,
-  Building2, FlaskConical, Eye, Clock, ShieldX, ShieldAlert, Loader2
+  Building2, FlaskConical, Eye, Clock, ShieldX, ShieldAlert
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
-import { doctorService } from '../../services/doctorService';
 import { searchService } from '../../services/searchService';
 import { AccessRequestModal } from '../../components/access/AccessRequestModal';
 import { AccessStatusBadge } from '../../components/access/AccessStatusBadge';
@@ -20,7 +19,8 @@ import { useToast } from '../../contexts/ToastContext';
 export function DoctorPatientDetail() {
   const { id } = useParams();
   const { profile } = useAuth();
-  const { success, error: toastError } = useToast();
+  const { success } = useToast();
+  const profileId = profile?.id;
 
   const [patient, setPatient] = useState(null);
   const [timeline, setTimeline] = useState([]);
@@ -36,7 +36,7 @@ export function DoctorPatientDetail() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const loadPatientData = useCallback(async () => {
-    if (!id || !profile?.id) return;
+    if (!id || !profileId) return;
     setLoading(true);
 
     try {
@@ -45,7 +45,7 @@ export function DoctorPatientDetail() {
         .from('patient_provider_relationships')
         .select('id, status')
         .eq('patient_profile_id', id)
-        .eq('provider_profile_id', profile.id)
+        .eq('provider_profile_id', profileId)
         .order('created_at', { ascending: false })
         .limit(1);
 
@@ -97,10 +97,12 @@ export function DoctorPatientDetail() {
     } finally {
       setLoading(false);
     }
-  }, [id, profile?.id]);
+  }, [id, profileId]);
 
   useEffect(() => {
-    loadPatientData();
+    Promise.resolve().then(() => {
+      loadPatientData();
+    });
   }, [loadPatientData]);
 
   const handleViewDetail = (record) => {
@@ -257,8 +259,12 @@ export function DoctorPatientDetail() {
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
                 Known Allergies
               </div>
-              <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--color-warning)', marginTop: 2 }}>
-                {allergies}
+              <div style={{ marginTop: 4 }}>
+                {allergies && allergies.toLowerCase() !== 'none reported' && allergies.toLowerCase() !== 'no known allergies' ? (
+                  <span className="badge badge-danger">{allergies}</span>
+                ) : (
+                  <span style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{allergies}</span>
+                )}
               </div>
             </div>
             <div>

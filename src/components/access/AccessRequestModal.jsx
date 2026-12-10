@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { ShieldCheck, FileText, Loader2, X } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { ShieldCheck, FileText, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { Button } from '../ui/Button';
 
 /**
  * AccessRequestModal — used by hospital and diagnostics providers to submit
@@ -17,6 +19,9 @@ export function AccessRequestModal({ patient, orgId, isOpen, onClose, onRequestS
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const dialogRef = useRef(null);
+
+  useFocusTrap(dialogRef, Boolean(isOpen && patient), onClose);
 
   if (!isOpen || !patient) return null;
 
@@ -65,11 +70,19 @@ export function AccessRequestModal({ patient, orgId, isOpen, onClose, onRequestS
         width: '100%', maxWidth: 480,
         padding: '0 16px',
       }}>
-        <div className="card" style={{
-          padding: '32px 28px',
-          boxShadow: 'var(--shadow-xl)',
-          border: '1px solid var(--border-default)',
-        }}>
+        <div
+          ref={dialogRef}
+          className="card"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Request Medical History Access"
+          tabIndex={-1}
+          style={{
+            padding: '32px 28px',
+            boxShadow: 'var(--shadow-xl)',
+            border: '1px solid var(--border-default)',
+          }}
+        >
           {/* Header */}
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -98,6 +111,7 @@ export function AccessRequestModal({ patient, orgId, isOpen, onClose, onRequestS
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close dialog"
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 4 }}
             >
               <X size={20} />
@@ -161,18 +175,16 @@ export function AccessRequestModal({ patient, orgId, isOpen, onClose, onRequestS
               >
                 Cancel
               </button>
-              <button
+              <Button
                 type="submit"
-                className="btn btn-primary btn-md"
-                disabled={loading}
-                style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                variant="primary"
+                size="md"
+                isLoading={loading}
+                loadingLabel="Sending Request…"
+                style={{ flex: 2 }}
               >
-                {loading ? (
-                  <><Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> Sending Request…</>
-                ) : (
-                  <><ShieldCheck size={16} /> Send Consent Request</>
-                )}
-              </button>
+                <ShieldCheck size={16} /> Send Consent Request
+              </Button>
             </div>
           </form>
         </div>

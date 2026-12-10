@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
-  X, Download, Pill, FlaskConical, Building2, FileText, Calendar,
-  User, Stethoscope, Eye, AlertCircle, Sparkles, Loader2, FileCheck
+  Printer, Pill, FlaskConical, Building2, FileText, Calendar,
+  User, Stethoscope, Eye, Loader2
 } from 'lucide-react';
 import { Drawer } from '../ui/Drawer';
 import { PdfViewerModal } from '../common/PdfViewerModal';
@@ -14,15 +14,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
   const [loading, setLoading] = useState(false);
   const [docViewerOpen, setDocViewerOpen] = useState(false);
 
-  useEffect(() => {
-    if (isOpen && record) {
-      loadDetail();
-    } else {
-      setDetail(null);
-    }
-  }, [isOpen, record]);
-
-  async function loadDetail() {
+  const loadDetail = useCallback(async (activeCheck) => {
     if (!record) {
       setDetail(null);
       return;
@@ -50,7 +42,8 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
         }
       }
 
-      // If backend lookup found the full record, merge any fallback fields from timeline record
+      if (!activeCheck()) return;
+
       if (data) {
         setDetail({
           ...record,
@@ -58,7 +51,6 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
           document_path: data.document_path || record.document_path || null,
         });
       } else {
-        // Fallback: use the timeline summary info directly so the user is never left with an empty state
         setDetail({
           ...record,
           diagnosis: record.title?.replace(/^Prescription\s*[—–-]\s*/i, '') || record.title,
@@ -76,12 +68,30 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
       }
     } catch (err) {
       console.error('Error loading clinical record detail:', err);
-      // Resilient fallback
-      setDetail(record);
+      if (activeCheck()) setDetail(record);
     } finally {
-      setLoading(false);
+      if (activeCheck()) setLoading(false);
     }
-  }
+  }, [record]);
+
+  useEffect(() => {
+    let active = true;
+    const isActive = () => active;
+
+    if (isOpen && record) {
+      Promise.resolve().then(() => {
+        if (active) loadDetail(isActive);
+      });
+    } else {
+      Promise.resolve().then(() => {
+        if (active) setDetail(null);
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, record, loadDetail]);
 
   const recordType = record?.record_type || detail?.record_type || 'prescription';
 
@@ -92,6 +102,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
   };
 
   const documentPath = detail?.document_path || record?.document_path;
+  const structuredResults = Array.isArray(detail?.test_results) ? detail.test_results : [];
 
   return (
     <>
@@ -111,14 +122,38 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
         ) : detail ? (
           <div className="record-detail">
             {/* Header info */}
-            <div className="record-detail-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-default)', paddingBottom: 12 }}>
-              <div className="record-detail-date" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+            <div
+              className="record-detail-header"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                flexWrap: 'wrap',
+                borderBottom: '1px solid var(--border-default)',
+                paddingBottom: 12,
+              }}
+            >
+              <div
+                className="record-detail-date"
+                style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}
+              >
                 <Calendar size={15} color="var(--accent)" />
                 <span>Recorded on {formatDate(detail.prescription_date || detail.report_date || detail.admission_date || detail.record_date)}</span>
               </div>
-              <span className="badge" style={{ background: 'var(--bg-surface-sunken)', color: 'var(--text-secondary)' }}>
-                Immutable Record
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm no-print"
+                  onClick={() => window.print()}
+                  title="Print or save as PDF"
+                >
+                  <Printer size={13} /> Print
+                </button>
+                <span className="badge" style={{ background: 'var(--bg-surface-sunken)', color: 'var(--text-secondary)' }}>
+                  Immutable Record
+                </span>
+              </div>
             </div>
 
             {/* Prescription detail */}
@@ -129,7 +164,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
                     {detail.diagnosis || detail.title || 'Clinical Consultation'}
                   </p>
                   {detail.clinical_notes && (
-                    <p style={{ marginTop: 6, color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '6px 0 0 0' }}>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.5, margin: '6px 0 0 0' }}>
                       {detail.clinical_notes}
                     </p>
                   )}
@@ -143,7 +178,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 6 }}>
                             <div className="med-name">{med.name}</div>
                             {med.dosage && (
-                              <span className="badge" style={{ background: 'var(--accent-subtle)', color: 'var(--accent)', fontWeight: 600 }}>
+                              <span className="badge badge-primary" style={{ fontWeight: 600 }}>
                                 {med.dosage}
                               </span>
                             )}
@@ -154,7 +189,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
                           </div>
                           {med.instructions && (
                             <div className="med-instructions" style={{ marginTop: 6, fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                              💡 {med.instructions}
+                              {med.instructions}
                             </div>
                           )}
                         </div>
@@ -196,11 +231,50 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
                     {detail.test_name || detail.title}
                   </p>
                   {detail.test_category && (
-                    <span className="badge" style={{ marginTop: 6, background: 'rgba(139,92,246,0.12)', color: '#8B5CF6' }}>
+                    <span className="badge badge-purple" style={{ marginTop: 6 }}>
                       Category: {detail.test_category}
                     </span>
                   )}
                 </DetailSection>
+
+                {structuredResults.length > 0 && (
+                  <DetailSection title="Structured Lab Parameters" icon={FlaskConical}>
+                    <div className="table-wrap" style={{ overflowX: 'auto' }}>
+                      <table className="table" style={{ fontSize: '0.8125rem' }}>
+                        <thead>
+                          <tr>
+                            <th>Parameter</th>
+                            <th>Result</th>
+                            <th>Reference</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {structuredResults.map((row, idx) => (
+                            <tr key={idx}>
+                              <td style={{ fontWeight: 600 }}>{row.parameter}</td>
+                              <td>{row.value} {row.unit || ''}</td>
+                              <td className="text-muted">{row.referenceRange || '—'}</td>
+                              <td>
+                                <span
+                                  className={`badge ${
+                                    row.flag === 'Critical'
+                                      ? 'badge-danger'
+                                      : row.flag === 'High' || row.flag === 'Low'
+                                      ? 'badge-warning'
+                                      : 'badge-success'
+                                  }`}
+                                >
+                                  {row.flag || 'Normal'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </DetailSection>
+                )}
 
                 <DetailSection title="Results Summary & Findings" icon={FileText}>
                   <p style={{ fontSize: '0.875rem', lineHeight: 1.6, whiteSpace: 'pre-wrap', margin: 0 }}>
@@ -217,7 +291,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
                 <DetailSection title="Diagnostic Laboratory" icon={Building2}>
                   <p style={{ fontWeight: 600, margin: 0 }}>{detail.diagnostics_org?.name || detail.organization_name || 'Diagnostic Center'}</p>
                   {(detail.doctor?.full_name || detail.provider_name) && (
-                    <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 2, margin: '2px 0 0 0' }}>
+                    <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
                       Consultant: {detail.doctor?.full_name || detail.provider_name}
                     </p>
                   )}
@@ -264,7 +338,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
                 <DetailSection title="Hospital Facility" icon={Building2}>
                   <p style={{ fontWeight: 600, margin: 0 }}>{detail.hospital?.name || detail.organization_name || 'Hospital'}</p>
                   {(detail.doctor?.full_name || detail.provider_name) && (
-                    <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 2, margin: '2px 0 0 0' }}>
+                    <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
                       Attending Physician: {detail.doctor?.full_name || detail.provider_name}
                     </p>
                   )}
@@ -273,7 +347,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
             )}
 
             {/* Document attachment button or empty document notice */}
-            <div className="record-detail-document" style={{ marginTop: 'var(--sp-6)', paddingTop: 'var(--sp-4)', borderTop: '1px solid var(--border-default)' }}>
+            <div className="record-detail-document no-print" style={{ marginTop: 'var(--sp-6)', paddingTop: 'var(--sp-4)', borderTop: '1px solid var(--border-default)' }}>
               {documentPath ? (
                 <button
                   type="button"
@@ -293,7 +367,7 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
                   color: 'var(--text-muted)',
                   textAlign: 'center',
                 }}>
-                  📄 Structured digital record. (No scanned physical paper was attached)
+                  Structured digital record (no scanned document attached).
                 </div>
               )}
             </div>
@@ -309,7 +383,6 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
         )}
       </Drawer>
 
-      {/* Embedded Reusable Document Viewer Modal */}
       {documentPath && (
         <PdfViewerModal
           isOpen={docViewerOpen}

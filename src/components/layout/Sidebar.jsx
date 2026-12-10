@@ -1,15 +1,19 @@
 import { NavLink, Link, useNavigate } from 'react-router-dom';
-import { LogOut, ChevronRight, Activity, X, Shield, Sparkles } from 'lucide-react';
+import { LogOut, ChevronRight, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { roleConfig } from '../../lib/permissions';
 import { getInitials } from '../../lib/utils';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { LanguageSwitcher } from '../ui/LanguageSwitcher';
+import { BrandLogo } from '../common/BrandLogo';
 import './Sidebar.css';
 
-export function Sidebar({ role, profile, isOpen, onClose }) {
+export function Sidebar({ role, profile, isOpen, onClose, pendingConsentCount = 0 }) {
   const config = roleConfig[role];
   const navigate = useNavigate();
   const { signOut } = useAuth();
+  const { t } = useLanguage();
 
   const handleSignOut = async () => {
     try {
@@ -26,7 +30,6 @@ export function Sidebar({ role, profile, isOpen, onClose }) {
 
   return (
     <>
-      {/* Mobile backdrop overlay */}
       <div
         className={`sidebar-overlay ${isOpen ? 'open' : ''}`}
         onClick={onClose}
@@ -34,11 +37,10 @@ export function Sidebar({ role, profile, isOpen, onClose }) {
       />
 
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
-        {/* Brand Header */}
         <div className="sidebar-brand">
-          <Link to="/" aria-label="E-Health Home" style={{ display: 'flex', flexDirection: 'column', gap: 2, textDecoration: 'none' }}>
-            <img src="/Ehealthlogo.png" alt="E-Health" style={{ height: 34, width: 'auto', objectFit: 'contain' }} />
-            <div className="sidebar-brand-role">{config.label}</div>
+          <Link to="/" aria-label="E-Health Home" style={{ display: 'flex', flexDirection: 'column', gap: 4, textDecoration: 'none' }}>
+            <BrandLogo size={30} />
+            <div className="sidebar-brand-role">{t(`role.${role}`, config.label)}</div>
           </Link>
           <button
             type="button"
@@ -50,13 +52,16 @@ export function Sidebar({ role, profile, isOpen, onClose }) {
           </button>
         </div>
 
-        {/* Navigation Items */}
         <div className="sidebar-scroll">
           <div className="sidebar-group">
-            <div className="sidebar-group-label">Navigation</div>
+            <div className="sidebar-group-label">{t('nav.navigation')}</div>
             <nav className="sidebar-nav" role="navigation" aria-label="Main navigation">
               {config.sidebar.map((item) => {
                 const Icon = item.icon;
+                const dynamicBadge =
+                  item.path === '/patient/providers' && pendingConsentCount > 0
+                    ? pendingConsentCount
+                    : item.badge;
                 return (
                   <NavLink
                     key={item.path}
@@ -66,8 +71,8 @@ export function Sidebar({ role, profile, isOpen, onClose }) {
                     onClick={onClose}
                   >
                     <span className="sidebar-link-icon"><Icon size={18} /></span>
-                    <span className="sidebar-link-text">{item.label}</span>
-                    {item.badge && <span className="sidebar-link-badge">{item.badge}</span>}
+                    <span className="sidebar-link-text">{t(`sidebar.${item.label}`, item.label)}</span>
+                    {dynamicBadge && <span className="sidebar-link-badge">{dynamicBadge}</span>}
                   </NavLink>
                 );
               })}
@@ -75,16 +80,23 @@ export function Sidebar({ role, profile, isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Footer Area: Theme Switcher + User Profile */}
         <div className="sidebar-footer">
-          {/* Theme switcher bar */}
           <div className="sidebar-theme-bar">
-            <span className="sidebar-theme-label">Theme</span>
+            <span className="sidebar-theme-label">{t('nav.language')}</span>
+            <LanguageSwitcher size="sm" />
+          </div>
+
+          <div className="sidebar-theme-bar">
+            <span className="sidebar-theme-label">{t('nav.theme')}</span>
             <ThemeSwitcher size="sm" />
           </div>
 
-          {/* User profile card */}
-          <div className="sidebar-user" onClick={() => { navigate(`/${role}/profile`); onClose?.(); }}>
+          <button
+            type="button"
+            className="sidebar-user"
+            style={{ width: '100%', textAlign: 'left', background: 'none', border: 'none' }}
+            onClick={() => { navigate(`/${role}/profile`); onClose?.(); }}
+          >
             <div className="avatar avatar-sm avatar-teal" style={{ flexShrink: 0 }}>
               {getInitials(userName)}
             </div>
@@ -93,12 +105,11 @@ export function Sidebar({ role, profile, isOpen, onClose }) {
               <div className="sidebar-user-role">{role?.charAt(0).toUpperCase() + role?.slice(1)} Account</div>
             </div>
             <ChevronRight size={14} className="sidebar-user-arrow" />
-          </div>
+          </button>
 
-          {/* Sign out link */}
           <button type="button" className="sidebar-signout-btn" onClick={handleSignOut}>
             <LogOut size={15} />
-            <span>Sign Out</span>
+            <span>{t('nav.signOut')}</span>
           </button>
         </div>
       </aside>

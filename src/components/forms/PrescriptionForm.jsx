@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { Pill, Save, Loader2, FileText, Calendar, Building2, Upload, AlertCircle } from 'lucide-react';
+import { Save, Loader2, AlertCircle, ShieldAlert } from 'lucide-react';
 import { PatientSearch } from './PatientSearch';
 import { MedicationRows } from './MedicationRows';
 import { FileUpload } from '../ui/FileUpload';
@@ -10,15 +10,23 @@ import { storageService } from '../../services/storageService';
 import { searchService } from '../../services/searchService';
 import { useToast } from '../../contexts/ToastContext';
 
-export function PrescriptionForm({ defaultDoctorId, defaultHospitalId, initialPatient, onSuccess, redirectPath = '/doctor/prescriptions' }) {
+export function PrescriptionForm({
+  defaultDoctorId,
+  defaultHospitalId,
+  defaultHospitalName = '',
+  initialPatient,
+  onSuccess,
+  redirectPath = '/doctor/prescriptions',
+}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const urlPatientId = searchParams.get('patientId');
+  const urlVisitId = searchParams.get('visitId');
   const { success, error: toastError } = useToast();
 
   const [selectedPatient, setSelectedPatient] = useState(location.state?.patient || initialPatient || null);
-  const [loadingPatient, setLoadingPatient] = useState(false);
+  const [loadingPatient, setLoadingPatient] = useState(Boolean(urlPatientId && !location.state?.patient && !initialPatient));
   const [diagnosis, setDiagnosis] = useState('');
   const [prescriptionDate, setPrescriptionDate] = useState(new Date().toISOString().split('T')[0]);
   const [clinicalNotes, setClinicalNotes] = useState('');
@@ -32,20 +40,24 @@ export function PrescriptionForm({ defaultDoctorId, defaultHospitalId, initialPa
 
   // Auto-fetch patient if passed in URL query param
   useEffect(() => {
-    if (urlPatientId && !selectedPatient) {
-      setLoadingPatient(true);
-      searchService.getPatientById(urlPatientId)
-        .then((p) => {
-          if (p) setSelectedPatient(p);
-        })
-        .catch((err) => {
-          console.error('Failed to pre-populate patient:', err);
-        })
-        .finally(() => {
-          setLoadingPatient(false);
-        });
-    }
-  }, [urlPatientId]);
+    if (!urlPatientId || selectedPatient) return undefined;
+    let cancelled = false;
+
+    searchService.getPatientById(urlPatientId)
+      .then((p) => {
+        if (!cancelled && p) setSelectedPatient(p);
+      })
+      .catch((err) => {
+        console.error('Failed to pre-populate patient:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPatient(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [urlPatientId, selectedPatient]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -68,15 +80,14 @@ export function PrescriptionForm({ defaultDoctorId, defaultHospitalId, initialPa
     }
 
     setLoading(true);
+    let uploadedPath = null;
 
     try {
-      let documentPath = null;
-
       // Handle optional file attachment
       if (file) {
         setUploading(true);
         const uploadResult = await storageService.uploadFile(file, selectedPatient.id, 'prescriptions', defaultHospitalId);
-        documentPath = uploadResult.path;
+        uploadedPath = uploadResult.path;
         setUploading(false);
       }
 
@@ -84,12 +95,15 @@ export function PrescriptionForm({ defaultDoctorId, defaultHospitalId, initialPa
         patient_id: selectedPatient.id,
         doctor_id: defaultDoctorId,
         hospital_id: defaultHospitalId,
+        hospital_name: defaultHospitalName,
+        visit_id: urlVisitId || null,
         prescription_date: prescriptionDate,
         diagnosis: diagnosis.trim(),
         clinical_notes: clinicalNotes.trim(),
         instructions: instructions.trim(),
         medications: validMeds,
-        document_path: documentPath,
+        document_path: uploadedPath,
+        file_meta: file ? { name: file.name, type: file.type, size: file.size } : null,
       };
 
       const result = await prescriptionService.createPrescription(payload);
@@ -101,6 +115,9 @@ export function PrescriptionForm({ defaultDoctorId, defaultHospitalId, initialPa
         navigate(redirectPath);
       }
     } catch (err) {
+      if (uploadedPath) {
+        storageService.deleteFile(uploadedPath).catch(() => {});
+      }
       console.error('Failed to create prescription:', err);
       toastError(err.message || 'Failed to create prescription');
     } finally {
@@ -121,14 +138,37 @@ export function PrescriptionForm({ defaultDoctorId, defaultHospitalId, initialPa
             <Loader2 size={16} className="spin" /> Loading patient details…
           </div>
         ) : (
-          <PatientSearch
-            selectedPatient={selectedPatient}
-            onSelectPatient={setSelectedPatient}
-            onClear={() => {
-              setSelectedPatient(null);
-              setSearchParams({}, { replace: true });
-            }}
-          />
+          <>
+            <PatientSearch
+              selectedPatient={selectedPatient}
+              onSelectPatient={setSelectedPatient}
+              onClear={() => {
+                setSelectedPatient(null);
+                setSearchParams({}, { replace: true });
+              }}
+            />
+            {selectedPatient?.allergies && selectedPatient.allergies.toLowerCase() !== 'no known allergies' && (
+              <div
+                role="alert"
+                style={{
+                  marginTop: 12,
+                  padding: '10px 14px',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--color-danger-bg)',
+                  border: '1px solid rgba(220, 38, 38, 0.25)',
+                  color: 'var(--color-danger)',
+                  fontSize: '0.8125rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
+                <ShieldAlert size={16} style={{ flexShrink: 0 }} />
+                <span>Recorded Allergies: {selectedPatient.allergies}</span>
+              </div>
+            )}
+          </>
         )}
       </div>
 

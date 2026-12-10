@@ -8,7 +8,7 @@ const team = [
   {
     name: 'Md. Al Imran Emon',
     role: 'Lead Developer & Systems Architect',
-    img: '/Al-Imran-Emon.png',
+    img: 'https://avatars.githubusercontent.com/u/138112368?v=4',
     initials: 'AE',
     avatarColor: 'avatar-teal',
     description:
@@ -126,7 +126,6 @@ function TeamCard({ member }) {
 export function AboutUs() {
   return (
     <div style={{
-      minHeight: '100vh',
       minHeight: '100dvh',
       backgroundColor: 'var(--bg-app)',
       display: 'flex',

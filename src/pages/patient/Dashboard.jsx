@@ -1,25 +1,26 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity, Pill, FlaskConical, BedDouble, Calendar, ArrowRight,
-  ShieldCheck, Heart, User, Sparkles, Building2, ChevronRight, Copy, Check,
-  Stethoscope, Clock, FileText, AlertCircle
+  Activity, Pill, FlaskConical, BedDouble, ArrowRight,
+  ShieldCheck, Heart, Sparkles, Building2, ChevronRight, Copy, Check,
+  Bell
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { patientService } from '../../services/patientService';
 import { MedicalTimeline } from '../../components/records/MedicalTimeline';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
-import { SkeletonCard, SkeletonTimeline } from '../../components/ui/Skeleton';
-import { EmptyState } from '../../components/ui/EmptyState';
 import { getGreeting, formatPatientId, formatDate, parseMedications } from '../../lib/utils';
 import { useToast } from '../../contexts/ToastContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import './Dashboard.css';
 
 export function PatientDashboard() {
   const { profile } = useAuth();
-  const { info } = useToast();
+  const { info, error: toastError } = useToast();
+  const { t } = useLanguage();
 
   const [dashboardData, setDashboardData] = useState(null);
+  const [pendingRequests, setPendingRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -27,20 +28,30 @@ export function PatientDashboard() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    let active = true;
     async function loadData() {
       setLoading(true);
       setError(null);
       try {
-        const data = await patientService.getDashboardData();
-        setDashboardData(data);
+        const [data, pending] = await Promise.all([
+          patientService.getDashboardData(),
+          patientService.getPendingAccessRequests().catch(() => []),
+        ]);
+        if (active) {
+          setDashboardData(data);
+          setPendingRequests(Array.isArray(pending) ? pending : []);
+        }
       } catch (err) {
         console.error('Failed to load patient dashboard data:', err);
-        setError('Unable to load clinical records from the secure server.');
+        if (active) setError('Unable to load clinical records from the secure server.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     loadData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleViewDetail = (record) => {
@@ -62,41 +73,76 @@ export function PatientDashboard() {
   const allergies = profile?.patient_profile?.allergies || 'None recorded';
   const emergencyContact = profile?.patient_profile?.emergency_contact || 'None listed';
 
-  const copyPatientId = () => {
+  const copyPatientId = async () => {
     if (!patientId) return;
-    navigator.clipboard.writeText(formatPatientId(patientId));
-    setCopied(true);
-    info('Patient ID copied to clipboard');
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(formatPatientId(patientId));
+      setCopied(true);
+      info('Patient ID copied to clipboard');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toastError('Unable to copy Patient ID in this browser context.');
+    }
   };
 
   return (
-    <div className="dashboard-container">
+    <div className="dashboard-container patient-dashboard">
+      {/* Pending Consent Request Alert */}
+      {pendingRequests.length > 0 && (
+        <div
+          className="card"
+          role="region"
+          aria-label="Pending access requests"
+          style={{
+            padding: '14px 18px',
+            marginBottom: 'var(--sp-5)',
+            border: '1.5px solid var(--color-warning)',
+            background: 'var(--color-warning-bg)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Bell size={18} color="var(--color-warning)" />
+            <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              {t('patient.pendingConsentPrefix')} {pendingRequests.length}{' '}
+              {pendingRequests.length === 1 ? t('patient.pendingConsentSingle') : t('patient.pendingConsentPlural')}
+            </span>
+          </div>
+          <Link to="/patient/providers" className="btn btn-primary btn-sm">
+            {t('patient.reviewRequests')} <ArrowRight size={14} />
+          </Link>
+        </div>
+      )}
+
       {/* 1. Header Section */}
       <div className="page-header" style={{ marginBottom: 'var(--sp-6)' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
             <span className="badge badge-primary">
-              <ShieldCheck size={13} /> Patient Health Vault
+              <ShieldCheck size={13} /> {t('patient.vaultBadge')}
             </span>
             <span className="badge" style={{ background: 'var(--bg-surface-muted)', color: 'var(--text-muted)' }}>
-              Read-Only Access
+              {t('patient.readOnly')}
             </span>
           </div>
           <h1 className="page-title">
             {getGreeting()}, {patientName}
           </h1>
           <p className="page-sub">
-            Here's an overview of your healthcare records.
+            {t('patient.dashboardSub')}
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: 10 }}>
           <Link to="/patient/ai-assistant" className="btn btn-secondary btn-md">
-            <Sparkles size={16} color="var(--accent)" /> AI Health Assistant
+            <Sparkles size={16} color="var(--accent)" /> {t('patient.aiAssistantBtn')}
           </Link>
           <Link to="/patient/history" className="btn btn-primary btn-md">
-            <Activity size={16} /> Full Medical History
+            <Activity size={16} /> {t('patient.fullHistoryBtn')}
           </Link>
         </div>
       </div>

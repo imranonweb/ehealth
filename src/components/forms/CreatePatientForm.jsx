@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
   User, Phone, Mail, Calendar, AlertTriangle, CheckCircle2,
-  Loader2, UserPlus, X, Heart, AlertCircle
+  UserPlus, X, Heart, AlertCircle
 } from 'lucide-react';
 import { patientIdentityService } from '../../services/patientIdentityService';
 import { formatPatientId } from '../../lib/utils';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { Button } from '../ui/Button';
 
 /**
  * CreatePatientForm
@@ -33,6 +35,7 @@ export function CreatePatientForm({ isOpen, onClose, onPatientCreated, onDuplica
   const [error, setError] = useState(null);
   const [duplicatePatient, setDuplicatePatient] = useState(null);
   const [createdPatient, setCreatedPatient] = useState(null);
+  const dialogRef = useRef(null);
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -108,15 +111,6 @@ export function CreatePatientForm({ isOpen, onClose, onPatientCreated, onDuplica
     handleClose();
   };
 
-  const handleContinueCreating = async () => {
-    // Provider wants to force-create despite duplicate warning
-    // This is intentionally blocked for now — name-only duplicates
-    // are too risky to merge. Provider should select the existing patient.
-    setStep('form');
-    setDuplicatePatient(null);
-    setError('A patient with this phone/email already exists. Please select the existing patient to avoid duplicate records.');
-  };
-
   const handleSuccessAction = () => {
     if (onPatientCreated && createdPatient) {
       onPatientCreated(createdPatient);
@@ -136,6 +130,8 @@ export function CreatePatientForm({ isOpen, onClose, onPatientCreated, onDuplica
     onClose?.();
   };
 
+  useFocusTrap(dialogRef, isOpen, handleClose);
+
   if (!isOpen) return null;
 
   return (
@@ -154,6 +150,11 @@ export function CreatePatientForm({ isOpen, onClose, onPatientCreated, onDuplica
       onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Register Walk-In Patient"
+        tabIndex={-1}
         style={{
           background: 'var(--bg-surface)',
           borderRadius: 'var(--radius-xl)',
@@ -195,6 +196,7 @@ export function CreatePatientForm({ isOpen, onClose, onPatientCreated, onDuplica
           <button
             type="button"
             onClick={handleClose}
+            aria-label="Close dialog"
             style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 4 }}
           >
             <X size={20} />
@@ -361,15 +363,17 @@ export function CreatePatientForm({ isOpen, onClose, onPatientCreated, onDuplica
               >
                 Cancel
               </button>
-              <button
+              <Button
                 type="submit"
-                className="btn btn-primary btn-md"
-                disabled={loading || !formData.fullName.trim()}
-                style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                variant="primary"
+                size="md"
+                isLoading={loading}
+                loadingLabel="Creating…"
+                disabled={!formData.fullName.trim()}
+                style={{ flex: 2 }}
               >
-                {loading ? <Loader2 size={16} className="spin" /> : <UserPlus size={16} />}
-                {loading ? 'Creating…' : 'Create Patient Identity'}
-              </button>
+                <UserPlus size={16} /> Create Patient Identity
+              </Button>
             </div>
           </form>
         )}

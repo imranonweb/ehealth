@@ -1,13 +1,22 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Activity, Menu, X, ArrowRight } from 'lucide-react';
+import { Menu, X, ArrowRight, LayoutDashboard } from 'lucide-react';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { LanguageSwitcher } from '../ui/LanguageSwitcher';
+import { BrandLogo } from '../common/BrandLogo';
+import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { getDefaultRoute } from '../../lib/permissions';
 import './PublicLayout.css';
 
 export function PublicNavbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const { user, role } = useAuth();
+  const { t } = useLanguage();
+
+  const workspacePath = user && role ? getDefaultRoute(role) : null;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -17,36 +26,49 @@ export function PublicNavbar() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [location.pathname]);
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    if (mobileMenuOpen) window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileMenuOpen]);
 
   return (
     <>
       <header className={`public-header ${scrolled ? 'scrolled' : ''}`}>
         <div className="container public-nav">
           <Link to="/" className="public-logo" aria-label="E-Health Home">
-            <img src="/Ehealthlogo.png" alt="E-Health" className="public-logo-image" style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
+            <BrandLogo showLockup size={36} />
           </Link>
 
-          <nav className="public-nav-links">
-            <Link to="/" className={location.pathname === '/' ? 'active' : ''}>Home</Link>
-            <Link to="/about" className={location.pathname === '/about' ? 'active' : ''}>About Us</Link>
-            <Link to="/contact" className={location.pathname === '/contact' ? 'active' : ''}>Contact</Link>
+          <nav className="public-nav-links" aria-label="Primary navigation">
+            <Link to="/" className={location.pathname === '/' ? 'active' : ''}>{t('nav.home')}</Link>
+            <Link to="/about" className={location.pathname === '/about' ? 'active' : ''}>{t('nav.about')}</Link>
+            <Link to="/contact" className={location.pathname === '/contact' ? 'active' : ''}>{t('nav.contact')}</Link>
           </nav>
 
           <div className="public-nav-actions">
+            <LanguageSwitcher size="sm" />
             <ThemeSwitcher size="sm" />
-            <Link to="/login" className="btn btn-ghost btn-md hide-mobile">Sign In</Link>
-            <Link to="/register" className="btn btn-primary btn-md hide-mobile">
-              Get Started
-            </Link>
+            {workspacePath ? (
+              <Link to={workspacePath} className="btn btn-primary btn-md hide-mobile">
+                <LayoutDashboard size={15} /> {t('nav.goToWorkspace')}
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="btn btn-ghost btn-md hide-mobile">{t('nav.signIn')}</Link>
+                <Link to="/register" className="btn btn-primary btn-md hide-mobile">
+                  {t('nav.getStarted')}
+                </Link>
+              </>
+            )}
             <button
               type="button"
               className="mobile-nav-toggle"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
@@ -54,17 +76,26 @@ export function PublicNavbar() {
         </div>
       </header>
 
-      {/* Mobile Menu Overlay */}
       {mobileMenuOpen && (
         <>
           <div className="mobile-nav-scrim" onClick={() => setMobileMenuOpen(false)} />
-          <div className="mobile-nav-dropdown">
-            <Link to="/">Home</Link>
-            <Link to="/about">About Us</Link>
-            <Link to="/contact">Contact</Link>
+          <div className="mobile-nav-dropdown" role="dialog" aria-label="Mobile Navigation">
+            <Link to="/" onClick={() => setMobileMenuOpen(false)}>{t('nav.home')}</Link>
+            <Link to="/about" onClick={() => setMobileMenuOpen(false)}>{t('nav.about')}</Link>
+            <Link to="/contact" onClick={() => setMobileMenuOpen(false)}>{t('nav.contact')}</Link>
             <div className="mobile-nav-buttons">
-              <Link to="/login" className="btn btn-secondary btn-md w-full">Sign In</Link>
-              <Link to="/register" className="btn btn-primary btn-md w-full">Get Started <ArrowRight size={16} /></Link>
+              {workspacePath ? (
+                <Link to={workspacePath} className="btn btn-primary btn-md w-full" onClick={() => setMobileMenuOpen(false)}>
+                  <LayoutDashboard size={15} /> {t('nav.goToWorkspace')}
+                </Link>
+              ) : (
+                <>
+                  <Link to="/login" className="btn btn-secondary btn-md w-full" onClick={() => setMobileMenuOpen(false)}>{t('nav.signIn')}</Link>
+                  <Link to="/register" className="btn btn-primary btn-md w-full" onClick={() => setMobileMenuOpen(false)}>
+                    {t('nav.getStarted')} <ArrowRight size={16} />
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </>

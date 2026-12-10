@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FlaskConical, Upload, Calendar, ChevronRight, FileText, CheckCircle2, Eye } from 'lucide-react';
+import { FlaskConical, Upload, FileText, Eye } from 'lucide-react';
 import { diagnosticsService } from '../../services/diagnosticsService';
 import { formatDate, formatPatientId, getInitials, stringToColor } from '../../lib/utils';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
@@ -131,7 +131,7 @@ export function DiagnosticsReports() {
                               display: 'inline-block',
                               marginTop: 2,
                             }}>
-                              {formatPatientId(r.patient_id)}
+                              {formatPatientId(r.patient_identifier || r.patient_id)}
                             </span>
                           </div>
                         </div>

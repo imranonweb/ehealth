@@ -1,8 +1,11 @@
 import { supabase } from '../lib/supabase';
+import { normalizePatientProfile } from '../lib/utils';
+import { storageService } from './storageService';
 
 export const prescriptionService = {
   /**
    * Create a new prescription.
+   * Requires an active patient-provider relationship.
    */
   async createPrescription(prescriptionData) {
     const { data: authData } = await supabase.auth.getUser();
@@ -27,23 +30,11 @@ export const prescriptionService = {
       throw new Error('A prescription must be linked to an issuing doctor or hospital.');
     }
 
-    // 1. Ensure provider-patient relationship before insert so RLS check succeeds
-    try {
-      await supabase.rpc('ensure_clinical_relationship', {
-        p_patient_id: prescriptionData.patient_id,
-        p_org_id: hospitalId || null,
-      });
-    } catch (rpcEx) {
-      await supabase.rpc('create_provider_relationship', {
-        p_patient_id: prescriptionData.patient_id,
-        p_org_id: hospitalId || null,
-      }).catch(() => {});
-    }
-
     const payload = {
       patient_id: prescriptionData.patient_id,
       doctor_id: doctorId,
       hospital_id: hospitalId,
+      visit_id: prescriptionData.visit_id || null,
       prescription_date: prescriptionData.prescription_date,
       diagnosis: prescriptionData.diagnosis,
       clinical_notes: prescriptionData.clinical_notes || null,
@@ -62,27 +53,39 @@ export const prescriptionService = {
     if (error) {
       if (error.code === '42501' || error.message?.toLowerCase().includes('row-level security') || error.message?.toLowerCase().includes('policy')) {
         throw new Error(
-          'Authorization Required: Unable to issue prescription for this patient. Please verify the patient identifier.'
+          'Consent Required: Patient must approve access before issuing a prescription.'
         );
       }
       throw error;
     }
 
-    // 2. Create unified timeline entry in medical_records
-    try {
-      await supabase.from('medical_records').insert([{
-        patient_id: data.patient_id,
-        record_type: 'prescription',
-        record_reference_id: data.id,
-        record_date: data.prescription_date,
-        title: `Prescription — ${data.diagnosis || 'General'}`,
-        summary: data.clinical_notes || data.instructions || '',
-        provider_name: profile.full_name || '',
-        organization_name: prescriptionData.hospital_name || '',
-        created_by: profile.id,
-      }]);
-    } catch (recErr) {
-      console.warn('Could not index prescription to timeline:', recErr);
+    if (data.document_path && prescriptionData.file_meta) {
+      storageService.createDocumentRecord({
+        patientId: data.patient_id,
+        uploadedBy: profile.id,
+        recordType: 'prescription',
+        recordId: data.id,
+        storagePath: data.document_path,
+        fileName: prescriptionData.file_meta.name,
+        mimeType: prescriptionData.file_meta.type,
+        fileSize: prescriptionData.file_meta.size,
+      }).catch((docErr) => console.warn('[prescriptionService] document metadata warning:', docErr));
+    }
+
+    const { error: recErr } = await supabase.from('medical_records').insert([{
+      patient_id: data.patient_id,
+      record_type: 'prescription',
+      record_reference_id: data.id,
+      record_date: data.prescription_date,
+      title: `Prescription — ${data.diagnosis || 'General'}`,
+      summary: data.clinical_notes || data.instructions || '',
+      provider_name: prescriptionData.attending_doctor_name || profile.full_name || '',
+      organization_name: prescriptionData.hospital_name || '',
+      created_by: profile.id,
+    }]);
+
+    if (recErr) {
+      console.warn('Could not index prescription to timeline:', recErr.message);
     }
 
     return data;
@@ -99,7 +102,7 @@ export const prescriptionService = {
       .from('profiles')
       .select('id')
       .eq('auth_user_id', authData.user.id)
-      .single();
+      .maybeSingle();
 
     if (!profile) return { prescriptions: [], total: 0 };
 
@@ -107,7 +110,7 @@ export const prescriptionService = {
       .from('prescriptions')
       .select(`
         *,
-        patient:patient_id(id, full_name, email),
+        patient:patient_id(id, full_name, email, patient_profiles(patient_identifier)),
         hospital:hospital_id(id, name)
       `, { count: 'exact' })
       .or(`doctor_id.eq.${profile.id},created_by.eq.${profile.id}`)
@@ -115,7 +118,13 @@ export const prescriptionService = {
       .range((page - 1) * perPage, page * perPage - 1);
 
     if (error) throw error;
-    return { prescriptions: data || [], total: count || 0 };
+
+    const prescriptions = (data || []).map((p) => ({
+      ...p,
+      patient_identifier: normalizePatientProfile(p.patient).patient_identifier,
+    }));
+
+    return { prescriptions, total: count || 0 };
   },
 
   /**
@@ -147,8 +156,7 @@ export const prescriptionService = {
         *,
         doctor:doctor_id(id, full_name, email),
         hospital:hospital_id(id, name),
-        patient:patient_id(id, full_name, email, date_of_birth, gender),
-        ai_extraction:prescription_ai_extractions(*)
+        patient:patient_id(id, full_name, email, date_of_birth, gender)
       `)
       .eq('id', id)
       .single();

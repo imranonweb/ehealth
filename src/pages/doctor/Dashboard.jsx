@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Users, Pill, Plus, Search, FileText, ArrowRight, Stethoscope,
-  CheckCircle2, Clock, AlertCircle, RefreshCw, Eye, Building2, FlaskConical
+  Users, Pill, Plus, Search, FileText, ArrowRight,
+  AlertCircle, RefreshCw, Eye, Building2, FlaskConical
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { doctorService } from '../../services/doctorService';
 import { formatDate, getInitials, formatPatientId, stringToColor } from '../../lib/utils';
-import { SkeletonCard, SkeletonTable } from '../../components/ui/Skeleton';
+import { SkeletonTable } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
 import { StatCard } from '../../components/ui/StatCard';
@@ -30,12 +30,14 @@ export function DoctorDashboard() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
 
-  const loadDashboard = async () => {
-    if (!profile?.id) return;
+  const profileId = profile?.id;
+
+  const loadDashboard = useCallback(async () => {
+    if (!profileId) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await doctorService.getDashboardData(profile.id);
+      const res = await doctorService.getDashboardData(profileId);
       setData(res);
     } catch (err) {
       console.error('Doctor dashboard load failed:', err);
@@ -43,11 +45,13 @@ export function DoctorDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profileId]);
 
   useEffect(() => {
-    loadDashboard();
-  }, [profile?.id]);
+    Promise.resolve().then(() => {
+      loadDashboard();
+    });
+  }, [loadDashboard]);
 
   const doctorName = profile?.full_name?.replace(/^(Dr\.\s*|Dr\s+)/i, '') || 'Practitioner';
   const specialization = profile?.doctor_profile?.specialization || 'Clinical Specialist';
@@ -66,7 +70,7 @@ export function DoctorDashboard() {
   };
 
   return (
-    <div className="dashboard-container">
+    <div className="dashboard-container doctor-dashboard">
       {/* Header */}
       <PageHeader
         title={`${getGreeting()}, Dr. ${doctorName}`}
@@ -197,14 +201,14 @@ export function DoctorDashboard() {
                 {data.recentActivity.map((rec) => {
                   const isPresc = rec.record_type === 'prescription';
                   const isDiag = rec.record_type === 'diagnostic_report';
-                  const isHosp = rec.record_type === 'hospital_visit';
 
                   const badgeClass = isPresc ? 'badge-blue' : isDiag ? 'badge-purple' : 'badge-primary';
                   const typeLabel = isPresc ? 'Prescription' : isDiag ? 'Diagnostic Report' : 'Hospital Visit';
                   const TypeIcon = isPresc ? Pill : isDiag ? FlaskConical : Building2;
-                  const providerContext = rec.metadata?.hospital_name || rec.metadata?.doctor_name || rec.metadata?.diagnostics_name || specialization;
+                  const providerContext = rec.organization_name || rec.provider_name || specialization;
                   const patientName = rec.patient?.full_name || 'Authorized Patient';
                   const initials = getInitials(patientName);
+                  const displayId = formatPatientId(rec.patient_identifier || rec.patient_id);
 
                   return (
                     <tr key={rec.id} className="table-row" style={{ transition: 'background-color 0.15s ease' }}>
@@ -249,7 +253,7 @@ export function DoctorDashboard() {
                               display: 'inline-block',
                               marginTop: 2,
                             }}>
-                              {formatPatientId(rec.patient_id)}
+                              {displayId}
                             </span>
                           </div>
                         </div>
@@ -268,7 +272,7 @@ export function DoctorDashboard() {
                         <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9375rem' }}>
                           {rec.title}
                         </div>
-                        {rec.description && (
+                        {rec.summary && (
                           <div style={{
                             fontSize: '0.75rem',
                             color: 'var(--text-muted)',
@@ -278,7 +282,7 @@ export function DoctorDashboard() {
                             textOverflow: 'ellipsis',
                             marginTop: 2,
                           }}>
-                            {rec.description}
+                            {rec.summary}
                           </div>
                         )}
                       </td>

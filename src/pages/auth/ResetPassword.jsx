@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity, Lock, Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Lock, Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { validatePassword } from '../../lib/validators';
 import { Button } from '../../components/ui/Button';
 
 export function ResetPassword() {
@@ -13,16 +14,24 @@ export function ResetPassword() {
   const [successState, setSuccessState] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
-  const { updatePassword } = useAuth();
+  const { user, loading: authLoading, updatePassword, signOut } = useAuth();
   const { success, error: toastError } = useToast();
   const navigate = useNavigate();
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (password.length < 8) {
-      setErrorMsg('Password must be at least 8 characters long');
+    const pwErr = validatePassword(password);
+    if (pwErr) {
+      setErrorMsg(pwErr);
       return;
     }
     if (password !== confirmPassword) {
@@ -33,9 +42,11 @@ export function ResetPassword() {
     setLoading(true);
     try {
       await updatePassword(password);
+      // Sign out the recovery session so user signs in intentionally with the new password
+      await signOut().catch(() => {});
       setSuccessState(true);
       success('Password updated successfully!');
-      setTimeout(() => navigate('/login'), 2000);
+      redirectTimerRef.current = setTimeout(() => navigate('/login', { replace: true }), 2000);
     } catch (err) {
       console.error('Password update failed:', err);
       const msg = err?.message || 'Failed to update password. Reset link may have expired.';
@@ -46,28 +57,46 @@ export function ResetPassword() {
     }
   };
 
+  const hasSession = Boolean(user);
+
   return (
     <div style={{ width: '100%', maxWidth: 440 }}>
-      {/* Brand Header */}
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 32 }}>
-        <Link to="/" aria-label="E-Health Home" style={{ display: 'inline-flex' }}>
-          <img src="/Ehealthlogo.png" alt="E-Health" style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
-        </Link>
-      </div>
-
       <h1 className="h2" style={{ marginBottom: 6 }}>Set New Password</h1>
       <p className="body-sm text-muted" style={{ marginBottom: 24 }}>
         Enter a new secure password for your account.
       </p>
 
-      {successState ? (
-        <div style={{
-          padding: '24px',
-          background: 'var(--color-success-bg)',
-          border: '1.5px solid var(--color-success)',
-          borderRadius: 'var(--radius-lg)',
-          textAlign: 'center',
-        }}>
+      {!authLoading && !hasSession && !successState ? (
+        <div
+          style={{
+            padding: '24px',
+            background: 'var(--color-warning-bg)',
+            border: '1.5px solid var(--color-warning)',
+            borderRadius: 'var(--radius-lg)',
+            textAlign: 'center',
+          }}
+        >
+          <AlertCircle size={32} color="var(--color-warning)" style={{ margin: '0 auto 12px' }} />
+          <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>
+            Invalid or Expired Recovery Link
+          </h3>
+          <p className="body-sm text-muted" style={{ marginBottom: 18 }}>
+            Please open this page directly from your password reset email or request a new link.
+          </p>
+          <Link to="/forgot-password" className="btn btn-primary btn-md w-full">
+            Request New Reset Link
+          </Link>
+        </div>
+      ) : successState ? (
+        <div
+          style={{
+            padding: '24px',
+            background: 'var(--color-success-bg)',
+            border: '1.5px solid var(--color-success)',
+            borderRadius: 'var(--radius-lg)',
+            textAlign: 'center',
+          }}
+        >
           <CheckCircle2 size={36} color="var(--color-success)" style={{ margin: '0 auto 12px' }} />
           <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>
             Password updated!
@@ -82,40 +111,57 @@ export function ResetPassword() {
       ) : (
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {errorMsg && (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              padding: '12px 14px',
-              background: 'var(--color-danger-bg)',
-              color: 'var(--color-danger)',
-              borderRadius: 'var(--radius-md)',
-              fontSize: '0.875rem',
-            }}>
+            <div
+              role="alert"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '12px 14px',
+                background: 'var(--color-danger-bg)',
+                color: 'var(--color-danger)',
+                borderRadius: 'var(--radius-md)',
+                fontSize: '0.875rem',
+              }}
+            >
               <AlertCircle size={18} style={{ flexShrink: 0 }} />
               <span>{errorMsg}</span>
             </div>
           )}
 
           <div className="field">
-            <label className="field-label">New Password</label>
+            <label htmlFor="reset-password" className="field-label">New Password</label>
             <div className="input-wrap">
               <Lock size={16} className="input-icon" />
               <input
+                id="reset-password"
                 className="input has-icon"
                 type={showPw ? 'text' : 'password'}
-                placeholder="Minimum 8 characters"
+                placeholder="Min 8 chars, include number & symbol"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 disabled={loading}
-                style={{ paddingRight: 40 }}
+                style={{ paddingRight: 44 }}
               />
               <button
                 type="button"
                 onClick={() => setShowPw(!showPw)}
-                tabIndex={-1}
-                style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                aria-label={showPw ? 'Hide password' : 'Show password'}
+                style={{
+                  position: 'absolute',
+                  right: 6,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: 8,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
               >
                 {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
@@ -123,10 +169,11 @@ export function ResetPassword() {
           </div>
 
           <div className="field">
-            <label className="field-label">Confirm New Password</label>
+            <label htmlFor="reset-confirm-password" className="field-label">Confirm New Password</label>
             <div className="input-wrap">
               <Lock size={16} className="input-icon" />
               <input
+                id="reset-confirm-password"
                 className="input has-icon"
                 type={showPw ? 'text' : 'password'}
                 placeholder="Re-enter new password"

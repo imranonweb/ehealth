@@ -1,7 +1,6 @@
 import {
-  LayoutDashboard, Users, FileText, Pill, Activity,
-  ClipboardList, Building2, Stethoscope, Settings, User,
-  FlaskConical, BedDouble, Upload, Plus, UserCircle, Sparkles,
+  LayoutDashboard, Users, Pill, Activity,
+  ClipboardList, Building2, FlaskConical, BedDouble, UserCircle, Sparkles,
 } from 'lucide-react';
 
 /* ───────────────────────────────────────────────────────────
@@ -84,7 +83,7 @@ export const roleConfig = {
   /* ── Hospital ────────────────────────────────────────── */
   [ROLES.HOSPITAL]: {
     label: 'Hospital Portal',
-    color: 'green',
+    color: 'teal',
     sidebar: [
       { label: 'Overview',      path: '/hospital',               icon: LayoutDashboard },
       { label: 'Patients',      path: '/hospital/patients',      icon: Users },
@@ -100,16 +99,12 @@ export const roleConfig = {
     fab: null,
   },
 
-  /* ── Admin (minimal) ────────────────────────────────── */
+  /* ── Admin (no portal implemented) ─────────────────────── */
   [ROLES.ADMIN]: {
-    label: 'Admin Portal',
+    label: 'Admin',
     color: 'amber',
-    sidebar: [
-      { label: 'Overview',       path: '/admin',              icon: LayoutDashboard },
-      { label: 'Users',          path: '/admin/users',        icon: Users },
-      { label: 'Organizations',  path: '/admin/organizations', icon: Building2 },
-    ],
-    routes: ['/admin', '/admin/users', '/admin/organizations'],
+    sidebar: [],
+    routes: [],
     fab: null,
   },
 };
@@ -132,7 +127,7 @@ export function getDefaultRoute(role) {
     case ROLES.DOCTOR:      return '/doctor';
     case ROLES.DIAGNOSTICS: return '/diagnostics';
     case ROLES.HOSPITAL:    return '/hospital';
-    case ROLES.ADMIN:       return '/admin';
+    case ROLES.ADMIN:       return '/';
     default:                return '/login';
   }
 }

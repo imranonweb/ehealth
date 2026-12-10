@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Activity, Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, Loader2, MailCheck, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, MailCheck, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { getDefaultRoute } from '../../lib/permissions';
+import { canAccessRoute, getDefaultRoute } from '../../lib/permissions';
 import { Button } from '../../components/ui/Button';
 
 export function Login() {
@@ -50,12 +50,11 @@ export function Login() {
       const data = await signIn(email.trim(), password);
       success('Logged in successfully!');
       
-      // Determine redirection based on authenticated profile role
+      const userRole = data?.role || 'patient';
       const destination = location.state?.from?.pathname;
-      if (destination) {
+      if (destination && canAccessRoute(userRole, destination)) {
         navigate(destination, { replace: true });
       } else {
-        const userRole = data?.role || 'patient';
         navigate(getDefaultRoute(userRole), { replace: true });
       }
     } catch (err) {
@@ -73,8 +72,8 @@ export function Login() {
     }
   };
 
-  // Demo accounts helper (all demo passwords: 1234)
-  const fillDemo = (demoEmail, demoPw = '1234') => {
+  // Demo accounts helper (seed.sql default password: Demo@12345)
+  const fillDemo = (demoEmail, demoPw = 'Demo@12345') => {
     setEmail(demoEmail);
     setPassword(demoPw);
     setErrorMsg(null);
@@ -83,13 +82,6 @@ export function Login() {
 
   return (
     <div style={{ width: '100%', maxWidth: 460 }}>
-      {/* Brand Header */}
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: 32 }}>
-        <Link to="/" aria-label="E-Health Home" style={{ display: 'inline-flex' }}>
-          <img src="/Ehealthlogo.png" alt="E-Health" style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
-        </Link>
-      </div>
-
       <h1 className="h2" style={{ marginBottom: 6 }}>Welcome back</h1>
       <p className="body-sm text-muted" style={{ marginBottom: 24 }}>Sign in to access your secure medical portal</p>
 
@@ -192,8 +184,8 @@ export function Login() {
             <button
               type="button"
               onClick={() => setShowPw(!showPw)}
-              tabIndex={-1}
-              style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              aria-label={showPw ? 'Hide password' : 'Show password'}
+              style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 8, display: 'inline-flex' }}
             >
               {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -216,14 +208,14 @@ export function Login() {
       {/* Demo helper quick fills */}
       <div style={{ marginTop: 24, padding: '12px 14px', background: 'var(--bg-surface-muted)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
         <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Quick Demo Accounts (Password: 1234)
+          Demo Accounts (Password: Demo@12345)
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('patient1@ehealth.demo', '1234')}>Patient 1 (Rafiq)</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('patient2@ehealth.demo', '1234')}>Patient 2 (Fatima)</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('dr.rahman@ehealth.demo', '1234')}>Doctor (Dr. Rahman)</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('populardiag@ehealth.demo', '1234')}>Diagnostics (Popular)</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('greencare@ehealth.demo', '1234')}>Hospital (Green Care)</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('patient1@ehealth.demo')}>Patient 1 (Rafiq)</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('patient2@ehealth.demo')}>Patient 2 (Fatema)</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('dr.rahman@ehealth.demo')}>Doctor (Dr. Rahman)</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('meridian@ehealth.demo')}>Diagnostics (Meridian)</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fillDemo('greencare@ehealth.demo')}>Hospital (Green Care)</button>
         </div>
       </div>
 

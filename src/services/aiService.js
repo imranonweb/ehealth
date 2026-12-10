@@ -1,95 +1,101 @@
-import { supabase } from '../lib/supabase';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+
+const DISCLAIMER =
+  'Educational information only. Always confirm medical instructions, diagnoses, and test results with your licensed healthcare professional.';
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const fallbackDictionary = {
-  'hypertension': {
-    term: 'Hypertension',
-    meaning: 'Consistently elevated blood pressure above standard targets. Managed with regular physical activity, sodium restriction, and prescribed antihypertensive medications like Amlodipine or Losartan.',
-    category: 'Cardiovascular',
-  },
-  'dyslipidemia': {
-    term: 'Dyslipidemia',
-    meaning: 'An imbalance of lipids such as cholesterol and triglycerides in the blood. Often managed with dietary adjustments and statin medications (e.g. Atorvastatin, Rosuvastatin).',
-    category: 'Metabolic',
-  },
-  'complete blood count': {
-    term: 'Complete Blood Count (CBC)',
-    meaning: 'A foundational lab test measuring red blood cells (oxygen transport), white blood cells (immune defense), and platelets (clotting). Used to evaluate general health, anemia, or infections.',
-    category: 'Hematology',
-  },
-  'cbc': {
-    term: 'Complete Blood Count (CBC)',
-    meaning: 'A foundational lab test measuring red blood cells (oxygen transport), white blood cells (immune defense), and platelets (clotting). Used to evaluate general health, anemia, or infections.',
-    category: 'Hematology',
-  },
-  'lipid profile': {
-    term: 'Lipid Profile',
-    meaning: 'A panel of blood tests measuring total cholesterol, LDL ("bad" cholesterol), HDL ("good" cholesterol), and triglycerides to evaluate cardiovascular risk.',
-    category: 'Biochemistry',
-  },
-  'prn': {
-    term: 'PRN (Pro Re Nata)',
-    meaning: 'A Latin medical abbreviation meaning "as needed". It signifies that a medication should only be administered when symptoms arise (e.g. for pain or fever), rather than on a continuous fixed schedule.',
-    category: 'Prescription Term',
-  },
-  'od': {
-    term: 'OD (Omni Die)',
-    meaning: 'Medical abbreviation for "once daily". The medication is typically taken once every 24 hours at the same designated time.',
-    category: 'Prescription Term',
-  },
-  'bd': {
-    term: 'BD / BID (Bis in Die)',
-    meaning: 'Medical abbreviation for "twice daily", usually spaced roughly 12 hours apart (e.g. morning and evening).',
-    category: 'Prescription Term',
-  },
-  'tds': {
-    term: 'TDS / TID (Ter in Die)',
-    meaning: 'Medical abbreviation for "three times daily", spaced throughout waking hours with meals.',
-    category: 'Prescription Term',
-  },
+  'hypertension': 'Hypertension is persistent high blood pressure (often above 130/80 mmHg). Over time, managing it with lifestyle habits and prescribed medication protects your heart, kidneys, and brain.',
+  'hypertension stage 1': 'Hypertension Stage 1 refers to mildly elevated blood pressure (typically systolic 130–139 or diastolic 80–89 mmHg). Physicians commonly recommend reduced salt intake, physical activity, and monitoring.',
+  'dyslipidemia': 'Dyslipidemia means having abnormal levels of fats (cholesterol or triglycerides) in your blood, such as high LDL cholesterol, which can often be managed through diet, exercise, and prescribed lipid-lowering therapy.',
+  'hba1c': 'HbA1c (Glycated Hemoglobin) measures your average blood sugar control over the previous 2 to 3 months, helping doctors monitor diabetes management.',
+  'complete blood count': 'A Complete Blood Count (CBC) measures red blood cells (oxygen transport), white blood cells (immune defense), and platelets (clotting) to check general health and screen for anemia or infection.',
+  'cbc': 'A Complete Blood Count (CBC) measures red blood cells (oxygen transport), white blood cells (immune defense), and platelets (clotting) to check general health and screen for anemia or infection.',
+  'subclinical hypothyroidism': 'Subclinical hypothyroidism occurs when Thyroid Stimulating Hormone (TSH) is mildly elevated while free thyroid hormones remain within normal range. Your doctor determines whether monitoring or medication is needed.',
+  'prn': 'PRN (Pro Re Nata) is a clinical abbreviation meaning "as needed" — take this medicine only when symptoms like pain or fever occur, respecting the maximum daily limit set by your doctor.',
+  'od': 'OD (Once Daily) means taking a medication one time per day at a consistent schedule.',
+  'bd': 'BD (Twice Daily) means taking a medication two times per day, usually spaced about 12 hours apart.',
+  'tds': 'TDS (Three Times Daily) means taking a medication three times per day, typically spaced roughly 8 hours apart.',
+  'stat': 'STAT means "immediately" — a single urgent dose to be given right away.',
+  'amlodipine': 'Amlodipine is a calcium channel blocker commonly prescribed to help lower high blood pressure and prevent certain types of chest pain (angina) by relaxing blood vessels.',
+  'metformin': 'Metformin is a widely prescribed oral medication for type 2 diabetes that lowers blood sugar by reducing liver glucose production and improving insulin sensitivity.',
+  'lipid profile': 'A Lipid Profile measures total cholesterol, LDL ("bad" cholesterol), HDL ("good" cholesterol), and triglycerides to help assess cardiovascular risk.',
+  'tsh': 'TSH (Thyroid Stimulating Hormone) is a blood test used to evaluate how well your thyroid gland is functioning.',
 };
+
+function findGlossaryMatch(input) {
+  const normalized = (input || '').trim().toLowerCase();
+  if (!normalized) return null;
+
+  if (fallbackDictionary[normalized]) {
+    return fallbackDictionary[normalized];
+  }
+
+  // Match longer phrases first, using strict word boundaries so 'od'/'bd' never match 'blood', 'sodium', 'thyroid', or 'abdominal'
+  const sortedKeys = Object.keys(fallbackDictionary).sort((a, b) => b.length - a.length);
+  const matchedKey = sortedKeys.find((k) =>
+    new RegExp(`\\b${escapeRegex(k)}\\b`, 'i').test(normalized)
+  );
+
+  return matchedKey ? fallbackDictionary[matchedKey] : null;
+}
 
 export const aiService = {
   /**
-   * Request plain language explanation for medical term or clinical note.
-   * Invokes the Supabase Edge Function 'gemini-ai' server-side.
+   * Request a safe educational explanation via the hardened Edge Function.
+   * When live AI is offline, only matches exact medical terms/abbreviations
+   * against the local dictionary; never fabricates reassuring clinical prose.
    */
-  async explainMedicalContent({ action = 'explain_term', term = '', text = '' }) {
-    try {
-      // 1. Try invoking the secure server-side edge function
-      const { data, error } = await supabase.functions.invoke('gemini-ai', {
-        body: { action, term, text },
-      });
+  async explainMedicalContent({ action = 'explain_term', term, text, language = 'en' }) {
+    const targetInput = (action === 'explain_term' ? term : text) || '';
+    const trimmedInput = targetInput.trim();
 
-      if (!error && data?.explanation) {
-        return {
-          explanation: data.explanation,
-          disclaimer: data.disclaimer,
-          source: 'gemini',
-        };
-      }
-    } catch (err) {
-      console.warn('Edge function not reachable, using localized clinical dictionary fallback:', err);
+    if (!trimmedInput) {
+      return {
+        explanation: null,
+        disclaimer: DISCLAIMER,
+        source: 'offline',
+        isUnavailable: true,
+      };
     }
 
-    // 2. Local fallback dictionary for clinical terminology
-    if (term) {
-      const key = term.toLowerCase().trim();
-      const match = Object.keys(fallbackDictionary).find((k) => key.includes(k));
-      if (match) {
-        const item = fallbackDictionary[match];
+    if (isSupabaseConfigured) {
+      try {
+        const { data, error } = await supabase.functions.invoke('gemini-ai', {
+          body: { action, term, text, language },
+        });
+
+        if (!error && data?.explanation) {
+          return {
+            explanation: data.explanation,
+            disclaimer: data.disclaimer || DISCLAIMER,
+            source: 'gemini',
+            isUnavailable: false,
+          };
+        }
+      } catch (err) {
+        console.warn('[aiService] Live AI edge function unavailable, checking local glossary:', err);
+      }
+    }
+
+    if (action === 'explain_term') {
+      const glossaryMatch = findGlossaryMatch(trimmedInput);
+      if (glossaryMatch) {
         return {
-          explanation: `${item.meaning}\n\nCategory: ${item.category}`,
-          disclaimer: 'AI-generated information is for educational purposes only. Always verify medical information with your healthcare professional and the original medical document.',
+          explanation: glossaryMatch,
+          disclaimer: DISCLAIMER,
           source: 'dictionary',
+          isUnavailable: false,
         };
       }
     }
 
-    // Generic educational explanation for prescription/report text
     return {
-      explanation: `Here is a plain-language summary of your text:\n\n• Key Takeaway: The clinical documentation discusses ongoing management of vital metrics and scheduled therapy.\n• General Purpose: Prescribed regimens maintain targeted physiological ranges and prevent long-term complications.\n• Patient Steps: Continue adhering to prescribed timings and attend follow-up consultations as scheduled.`,
-      disclaimer: 'AI-generated information is for educational purposes only. Always verify medical information with your healthcare professional and the original medical document.',
-      source: 'local_assistant',
+      explanation: null,
+      disclaimer: DISCLAIMER,
+      source: 'offline',
+      isUnavailable: true,
     };
   },
 };

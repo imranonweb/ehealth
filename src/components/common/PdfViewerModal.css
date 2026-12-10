@@ -333,6 +333,9 @@
     display: none;
   }
   .pdf-image-controls {
+    gap: 2px;
+  }
+  .pdf-zoom-label {
     display: none;
   }
 }

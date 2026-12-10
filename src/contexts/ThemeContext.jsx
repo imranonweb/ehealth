@@ -10,7 +10,7 @@ export function ThemeProvider({ children }) {
       if (saved === 'light' || saved === 'dark' || saved === 'system') {
         return saved;
       }
-    } catch (e) {
+    } catch {
       // ignore localstorage errors
     }
     return 'system';
@@ -61,7 +61,7 @@ export function ThemeProvider({ children }) {
     setThemeState(newTheme);
     try {
       localStorage.setItem('ehealth_theme', newTheme);
-    } catch (e) {
+    } catch {
       // ignore
     }
   };
@@ -80,6 +80,7 @@ export function ThemeProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (!context) {

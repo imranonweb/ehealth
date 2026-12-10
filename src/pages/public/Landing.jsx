@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import {
-  Activity, ShieldCheck, Database, UserCheck, Lock, Pill,
-  FlaskConical, BedDouble, ArrowRight, CheckCircle2,
-  HeartPulse, Stethoscope, Sparkles, Users, Mail, Eye, KeyRound
+  Activity, ShieldCheck, Database, UserCheck, Lock,
+  FlaskConical, Building2, ArrowRight, User,
+  HeartPulse, Stethoscope, Mail, Eye, KeyRound
 } from 'lucide-react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PublicFooter } from '../../components/layout/PublicFooter';
@@ -170,7 +170,21 @@ export function Landing() {
               {/* Doctor Role Card */}
               <div className="role-card">
                 <div className="role-avatar-badge doctor">
-                  <span className="role-avatar-emoji">👨‍⚕️</span>
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: 'var(--color-blue-bg)',
+                      color: 'var(--color-blue)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Stethoscope size={20} aria-hidden="true" />
+                  </div>
                   <div className="role-badge-pill">Doctor Workspace</div>
                 </div>
                 <h3 className="role-title">Physicians & Consultants</h3>
@@ -190,7 +204,21 @@ export function Landing() {
               {/* Patient Role Card */}
               <div className="role-card">
                 <div className="role-avatar-badge patient">
-                  <span className="role-avatar-emoji">👩</span>
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: 'var(--accent-subtle)',
+                      color: 'var(--accent)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <User size={20} aria-hidden="true" />
+                  </div>
                   <div className="role-badge-pill">Patient Health Vault</div>
                 </div>
                 <h3 className="role-title">Patients & Families</h3>
@@ -210,7 +238,21 @@ export function Landing() {
               {/* Hospital Role Card */}
               <div className="role-card">
                 <div className="role-avatar-badge hospital">
-                  <span className="role-avatar-emoji">🏥</span>
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: 'var(--color-teal-bg)',
+                      color: 'var(--color-teal)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Building2 size={20} aria-hidden="true" />
+                  </div>
                   <div className="role-badge-pill">Hospital Desk</div>
                 </div>
                 <h3 className="role-title">Hospitals & Clinics</h3>
@@ -230,7 +272,21 @@ export function Landing() {
               {/* Diagnostics Role Card */}
               <div className="role-card">
                 <div className="role-avatar-badge diagnostics">
-                  <span className="role-avatar-emoji">🔬</span>
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 'var(--radius-md)',
+                      backgroundColor: 'var(--color-purple-bg)',
+                      color: 'var(--color-purple)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <FlaskConical size={20} aria-hidden="true" />
+                  </div>
                   <div className="role-badge-pill">Diagnostics Terminal</div>
                 </div>
                 <h3 className="role-title">Diagnostic Centers & Labs</h3>

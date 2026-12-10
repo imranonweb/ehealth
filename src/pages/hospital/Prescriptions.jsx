@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Pill, Plus, ChevronRight, Eye, Calendar, User } from 'lucide-react';
+import { Pill, Plus, Eye, User } from 'lucide-react';
 import { hospitalService } from '../../services/hospitalService';
 import { formatDate, formatPatientId, getInitials, stringToColor } from '../../lib/utils';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
@@ -116,7 +116,7 @@ export function HospitalPrescriptions() {
                               display: 'inline-block',
                               marginTop: 2,
                             }}>
-                              {formatPatientId(p.patient_id)}
+                              {formatPatientId(p.patient_identifier || p.patient_id)}
                             </span>
                           </div>
                         </div>
@@ -135,7 +135,7 @@ export function HospitalPrescriptions() {
                       <td className="table-cell" style={{ padding: '18px 20px', color: 'var(--text-secondary)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500, color: 'var(--text-primary)' }}>
                           <User size={14} style={{ color: 'var(--text-muted)' }} />
-                          Dr. {p.doctor?.full_name || 'Hospital Practitioner'}
+                          {p.doctor?.full_name || 'Hospital Practitioner'}
                         </div>
                       </td>
                       <td className="table-cell" style={{ textAlign: 'right', padding: '18px 24px' }}>

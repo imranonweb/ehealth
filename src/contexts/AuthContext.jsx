@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { supabase } from '../lib/supabase';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
 
 const AuthContext = createContext(null);
 
@@ -7,79 +7,110 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [role, setRole] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState(null);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
 
-  /* ── Fetch profile from profiles table ──────────────── */
-  const fetchProfile = useCallback(async (userId) => {
-    try {
-      const { data: profileData, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('auth_user_id', userId)
-        .single();
+  // Deduplicate concurrent fetchProfile calls for the same userId (signIn + onAuthStateChange race)
+  const inFlightRef = useRef(new Map());
+  const profileRef = useRef(null);
 
-      if (error) {
-        console.error('Error fetching profile:', error.message);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+
+  /* ── Fetch profile + role-specific sub-profile ──────── */
+  const fetchProfile = useCallback((userId) => {
+    if (!userId || !isSupabaseConfigured) return Promise.resolve(null);
+    const existing = inFlightRef.current.get(userId);
+    if (existing) return existing;
+
+    const promise = (async () => {
+      try {
+        const { data: profileData, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('auth_user_id', userId)
+          .single();
+
+        if (error || !profileData) {
+          console.error('Error fetching profile:', error?.message);
+          return null;
+        }
+
+        let doctor_profile = null;
+        let patient_profile = null;
+        let organization = null;
+
+        if (profileData.role === 'doctor') {
+          const { data: docData } = await supabase
+            .from('doctor_profiles')
+            .select('*')
+            .eq('profile_id', profileData.id)
+            .maybeSingle();
+          doctor_profile = docData || null;
+        } else if (profileData.role === 'patient') {
+          const { data: patData } = await supabase
+            .from('patient_profiles')
+            .select('*')
+            .eq('profile_id', profileData.id)
+            .maybeSingle();
+          patient_profile = patData || null;
+        } else if (profileData.role === 'hospital' || profileData.role === 'diagnostics') {
+          const { data: orgData } = await supabase
+            .from('organizations')
+            .select('*')
+            .eq('profile_id', profileData.id)
+            .maybeSingle();
+          organization = orgData || null;
+        }
+
+        return { ...profileData, doctor_profile, patient_profile, organization };
+      } catch (err) {
+        console.error('Profile fetch failed:', err);
         return null;
+      } finally {
+        inFlightRef.current.delete(userId);
       }
+    })();
 
-      let doctor_profile = null;
-      let patient_profile = null;
-
-      if (profileData.role === 'doctor') {
-        const { data: docData } = await supabase
-          .from('doctor_profiles')
-          .select('*')
-          .eq('profile_id', profileData.id)
-          .single();
-        doctor_profile = docData || null;
-      } else if (profileData.role === 'patient') {
-        const { data: patData } = await supabase
-          .from('patient_profiles')
-          .select('*')
-          .eq('profile_id', profileData.id)
-          .single();
-        patient_profile = patData || null;
-      }
-
-      return { ...profileData, doctor_profile, patient_profile };
-    } catch (err) {
-      console.error('Profile fetch failed:', err);
-      return null;
-    }
+    inFlightRef.current.set(userId, promise);
+    return promise;
   }, []);
 
   /* ── Initialize auth state ─────────────────────────── */
   useEffect(() => {
+    if (!isSupabaseConfigured) {
+      return undefined;
+    }
+
     let mounted = true;
     let initialResolved = false;
 
-    async function handleSession(session) {
+    async function handleSession(session, { preserveOnFailure = false } = {}) {
       if (!mounted) return;
       if (session?.user) {
         setUser(session.user);
         const p = await fetchProfile(session.user.id);
-        if (mounted) {
-          if (p) {
-            setProfile(p);
-            setRole(p.role);
-          } else {
-            setProfile(null);
-            setRole(null);
-          }
-          setLoading(false);
-        }
-      } else {
-        if (mounted) {
-          setUser(null);
+        if (!mounted) return;
+        if (p) {
+          setProfile(p);
+          setRole(p.role);
+          setProfileError(null);
+        } else if (!preserveOnFailure || !profileRef.current) {
           setProfile(null);
           setRole(null);
-          setLoading(false);
+          setProfileError('Unable to load your account profile. Please retry or sign out.');
         }
+        setLoading(false);
+      } else {
+        setUser(null);
+        setProfile(null);
+        setRole(null);
+        setProfileError(null);
+        setLoading(false);
       }
     }
 
-    // 1. Initial explicit session get
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!initialResolved && mounted) {
         initialResolved = true;
@@ -90,7 +121,6 @@ export function AuthProvider({ children }) {
       if (mounted) setLoading(false);
     });
 
-    // 2. Listen for subsequent auth events
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (!mounted) return;
@@ -99,11 +129,18 @@ export function AuthProvider({ children }) {
           setUser(null);
           setProfile(null);
           setRole(null);
+          setProfileError(null);
           setLoading(false);
           return;
         }
 
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+        if (event === 'TOKEN_REFRESHED') {
+          initialResolved = true;
+          await handleSession(session, { preserveOnFailure: true });
+          return;
+        }
+
+        if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'PASSWORD_RECOVERY') {
           initialResolved = true;
           await handleSession(session);
         }
@@ -121,18 +158,16 @@ export function AuthProvider({ children }) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
 
-    // Eagerly fetch the app profile so Login.jsx can navigate to the correct
-    // role portal immediately, without waiting for the async onAuthStateChange
-    // listener. This prevents the redirect flash where non-patient users
-    // briefly land on /patient before being bounced to their real portal.
     const p = await fetchProfile(data.user.id);
     if (p) {
       setProfile(p);
       setRole(p.role);
+      setProfileError(null);
+    } else {
+      setProfileError('Your authentication succeeded, but your profile could not be loaded.');
     }
 
-    // Return role alongside the Supabase session so Login.jsx has it synchronously
-    return { ...data, role: p?.role };
+    return { ...data, role: p?.role || null };
   }, [fetchProfile]);
 
   /* ── Sign Up ───────────────────────────────────────── */
@@ -147,17 +182,12 @@ export function AuthProvider({ children }) {
     });
     if (error) throw error;
 
-    // Profile creation is handled entirely by the database trigger
-    // handle_new_auth_user() which runs AFTER INSERT ON auth.users.
-    // This works for all roles and for email-confirmation flows too.
-    //
-    // If a session was returned immediately (no email confirmation required),
-    // eagerly fetch the profile so the UI can navigate to the correct portal.
     if (data.session && data.user) {
       const p = await fetchProfile(data.user.id);
       if (p) {
         setProfile(p);
         setRole(p.role);
+        setProfileError(null);
       }
     }
 
@@ -168,6 +198,10 @@ export function AuthProvider({ children }) {
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    setUser(null);
+    setProfile(null);
+    setRole(null);
+    setProfileError(null);
   }, []);
 
   /* ── Reset Password ────────────────────────────────── */
@@ -196,10 +230,24 @@ export function AuthProvider({ children }) {
     if (error) throw error;
   }, []);
 
-  const value = {
+  const refreshProfile = useCallback(async () => {
+    if (user) {
+      const p = await fetchProfile(user.id);
+      if (p) {
+        setProfile(p);
+        setRole(p.role);
+        setProfileError(null);
+      }
+      return p;
+    }
+    return null;
+  }, [user, fetchProfile]);
+
+  const value = useMemo(() => ({
     user,
     profile,
     role,
+    profileError,
     loading,
     signIn,
     signUp,
@@ -207,13 +255,21 @@ export function AuthProvider({ children }) {
     resetPassword,
     updatePassword,
     resendConfirmation,
-    refreshProfile: async () => {
-      if (user) {
-        const p = await fetchProfile(user.id);
-        if (p) { setProfile(p); setRole(p.role); }
-      }
-    },
-  };
+    refreshProfile,
+  }), [
+    user,
+    profile,
+    role,
+    profileError,
+    loading,
+    signIn,
+    signUp,
+    signOut,
+    resetPassword,
+    updatePassword,
+    resendConfirmation,
+    refreshProfile,
+  ]);
 
   return (
     <AuthContext.Provider value={value}>
@@ -222,6 +278,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {

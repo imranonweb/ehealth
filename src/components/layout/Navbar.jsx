@@ -1,18 +1,22 @@
-import { Bell, Search, Menu, LogOut, User, ShieldCheck } from 'lucide-react';
+import { Search, Menu, LogOut, User, ShieldCheck } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { useTheme } from '../../contexts/ThemeContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { getInitials } from '../../lib/utils';
+import { ROLES } from '../../lib/permissions';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { LanguageSwitcher } from '../ui/LanguageSwitcher';
 import './Navbar.css';
 
 export function Navbar({ role, profile, onMenuClick }) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [globalQuery, setGlobalQuery] = useState('');
   const profileRef = useRef(null);
+  const searchInputRef = useRef(null);
   const navigate = useNavigate();
   const { signOut } = useAuth();
-  const { isDark } = useTheme();
+  const { t } = useLanguage();
 
   const userName = profile?.full_name || 'User';
   const roleName = role ? role.charAt(0).toUpperCase() + role.slice(1) : '';
@@ -23,9 +27,38 @@ export function Navbar({ role, profile, onMenuClick }) {
         setProfileOpen(false);
       }
     };
+    const keyHandler = (e) => {
+      if (e.key === 'Escape') {
+        setProfileOpen(false);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('keydown', keyHandler);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', keyHandler);
+    };
   }, []);
+
+  const handleGlobalSearch = (e) => {
+    e.preventDefault();
+    const q = globalQuery.trim();
+    if (!q) return;
+    const encoded = encodeURIComponent(q);
+    if (role === ROLES.PATIENT) {
+      navigate(`/patient/history?search=${encoded}`);
+    } else if (role === ROLES.DOCTOR) {
+      navigate(`/doctor/patients?q=${encoded}`);
+    } else if (role === ROLES.DIAGNOSTICS) {
+      navigate(`/diagnostics/patients?q=${encoded}`);
+    } else if (role === ROLES.HOSPITAL) {
+      navigate(`/hospital/patients?q=${encoded}`);
+    }
+  };
 
   const handleSignOut = async () => {
     try {
@@ -36,43 +69,50 @@ export function Navbar({ role, profile, onMenuClick }) {
     }
   };
 
+  const searchPlaceholder =
+    role === ROLES.PATIENT
+      ? t('common.searchPatientSelfPlaceholder')
+      : t('common.searchPatientPlaceholder');
+
   return (
     <header className="navbar">
-      {/* Mobile menu trigger */}
       <button type="button" className="navbar-menu-btn" onClick={onMenuClick} aria-label="Open navigation menu">
         <Menu size={20} />
       </button>
 
-      {/* Global Quick Search */}
-      <div className="navbar-search">
+      <form className="navbar-search" onSubmit={handleGlobalSearch} role="search">
         <Search size={15} className="navbar-search-icon" />
         <input
+          ref={searchInputRef}
           type="search"
-          placeholder="Search diagnoses, medical records, doctors, or reports…"
-          aria-label="Search records"
+          value={globalQuery}
+          onChange={(e) => setGlobalQuery(e.target.value)}
+          placeholder={searchPlaceholder}
+          aria-label="Global workspace search"
         />
-      </div>
+      </form>
 
-      {/* Right Action Bar */}
       <div className="navbar-actions">
-        {/* Security badge pill */}
         <div className="navbar-security-pill hide-mobile">
-          <ShieldCheck size={14} color="var(--accent)" />
-          <span>RLS Protected</span>
+          <ShieldCheck size={14} color="var(--accent-text)" />
+          <span>{t('nav.rlsProtected')}</span>
         </div>
 
-        {/* Theme Switcher in header */}
+        <div className="hide-mobile">
+          <LanguageSwitcher size="sm" />
+        </div>
+
         <div className="hide-mobile">
           <ThemeSwitcher size="sm" />
         </div>
 
-        {/* User Profile dropdown */}
         <div className="navbar-profile-wrap" ref={profileRef}>
           <button
             type="button"
             className="navbar-profile"
             onClick={() => setProfileOpen(!profileOpen)}
             aria-expanded={profileOpen}
+            aria-haspopup="menu"
           >
             <div className="avatar avatar-sm avatar-teal">
               {getInitials(userName)}
@@ -92,18 +132,20 @@ export function Navbar({ role, profile, onMenuClick }) {
               <div className="navbar-dropdown-divider" />
               <button
                 type="button"
+                role="menuitem"
                 className="navbar-dropdown-item"
                 onClick={() => { navigate(`/${role}/profile`); setProfileOpen(false); }}
               >
-                <User size={15} /> Personal Profile
+                <User size={15} /> {t('nav.personalProfile')}
               </button>
               <div className="navbar-dropdown-divider" />
               <button
                 type="button"
+                role="menuitem"
                 className="navbar-dropdown-item danger"
                 onClick={handleSignOut}
               >
-                <LogOut size={15} /> Sign Out
+                <LogOut size={15} /> {t('nav.signOut')}
               </button>
             </div>
           )}

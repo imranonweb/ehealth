@@ -1,6 +1,7 @@
 import { Outlet, Link } from 'react-router-dom';
-import { Activity, ShieldCheck, HeartPulse, Lock } from 'lucide-react';
+import { ShieldCheck, HeartPulse, Lock } from 'lucide-react';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { BrandLogo } from '../common/BrandLogo';
 import './AuthLayout.css';
 
 export function AuthLayout() {
@@ -11,8 +12,8 @@ export function AuthLayout() {
         <div className="auth-panel-inner">
           {/* Logo Header */}
           <div className="auth-panel-brand">
-            <Link to="/" aria-label="E-Health Home" style={{ display: 'inline-flex' }}>
-              <img src="/Ehealthlogo.png" alt="E-Health" style={{ height: 48, width: 'auto', objectFit: 'contain' }} />
+            <Link to="/" aria-label="E-Health Home" style={{ display: 'inline-flex', textDecoration: 'none' }}>
+              <BrandLogo showLockup size={40} />
             </Link>
           </div>
 
@@ -21,7 +22,7 @@ export function AuthLayout() {
             <h2>
               One Patient.<br />
               One Medical History.<br />
-              One Connected Record.
+              One Trusted Record.
             </h2>
             <p>
               A unified digital healthcare infrastructure connecting patients, doctors, diagnostic centers, and hospitals under strict privacy governance.

@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Users, Search, ChevronRight, User, AlertCircle, RefreshCw,
-  Filter, FileText, Pill, FlaskConical, Building2, CheckCircle2,
-  Calendar, ShieldCheck, Plus, UserPlus, Loader2, Clock, ShieldX
+  Users, Search, ChevronRight, AlertCircle, RefreshCw,
+  Pill, FlaskConical, Building2,
+  ShieldCheck, Plus, UserPlus, Loader2, Clock
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -12,8 +12,8 @@ import { searchService } from '../../services/searchService';
 import { CreatePatientForm } from '../../components/forms/CreatePatientForm';
 import { AccessRequestModal } from '../../components/access/AccessRequestModal';
 import { AccessStatusBadge } from '../../components/access/AccessStatusBadge';
-import { formatPatientId, getInitials, formatDate, stringToColor, debounce } from '../../lib/utils';
-import { SkeletonTable, SkeletonCard } from '../../components/ui/Skeleton';
+import { formatPatientId, getInitials, formatDate, stringToColor } from '../../lib/utils';
+import { SkeletonTable } from '../../components/ui/Skeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useToast } from '../../contexts/ToastContext';
 import './DoctorPatients.css';
@@ -21,12 +21,14 @@ import './DoctorPatients.css';
 export function DoctorPatients() {
   const { profile } = useAuth();
   const navigate = useNavigate();
-  const { success, error: toastError } = useToast();
+  const [searchParams] = useSearchParams();
+  const { success } = useToast();
+  const profileId = profile?.id;
 
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [activeFilter, setActiveFilter] = useState('all');
   const [showCreatePatient, setShowCreatePatient] = useState(false);
 
@@ -36,12 +38,12 @@ export function DoctorPatients() {
   const [relMap, setRelMap] = useState({}); // patientId -> status
   const [requestTarget, setRequestTarget] = useState(null);
 
-  const loadPatients = async () => {
-    if (!profile?.id) return;
+  const loadPatients = useCallback(async () => {
+    if (!profileId) return;
     setLoading(true);
     setError(null);
     try {
-      const list = await doctorService.getAuthorizedPatients(profile.id);
+      const list = await doctorService.getAuthorizedPatients(profileId);
       setPatients(list);
     } catch (err) {
       console.error('Failed to load authorized patients:', err);
@@ -49,20 +51,22 @@ export function DoctorPatients() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profileId]);
 
   useEffect(() => {
-    loadPatients();
-  }, [profile?.id]);
+    Promise.resolve().then(() => {
+      loadPatients();
+    });
+  }, [loadPatients]);
 
   // Fetch relationships for registry results
   const fetchRelationships = useCallback(async (patientIds) => {
-    if (!patientIds || !patientIds.length || !profile?.id) return;
+    if (!patientIds || !patientIds.length || !profileId) return;
     try {
       const { data } = await supabase
         .from('patient_provider_relationships')
         .select('id, patient_profile_id, status')
-        .eq('provider_profile_id', profile.id)
+        .eq('provider_profile_id', profileId)
         .in('patient_profile_id', patientIds);
 
       const map = {};
@@ -73,16 +77,23 @@ export function DoctorPatients() {
     } catch (err) {
       console.warn('[DoctorPatients] fetchRelationships error:', err);
     }
-  }, [profile?.id]);
+  }, [profileId]);
 
-  // Debounced registry search
-  const debouncedSearch = useRef(
-    debounce(async (query) => {
-      if (!query || query.trim().length < 2) {
-        setRegistryResults([]);
-        setSearchingRegistry(false);
-        return;
-      }
+  const searchTimerRef = useRef(null);
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
+
+  const triggerRegistrySearch = useCallback((query) => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (!query || query.trim().length < 2) {
+      setRegistryResults([]);
+      setSearchingRegistry(false);
+      return;
+    }
+    searchTimerRef.current = setTimeout(async () => {
       setSearchingRegistry(true);
       try {
         const results = await searchService.searchPatients(query);
@@ -96,13 +107,13 @@ export function DoctorPatients() {
       } finally {
         setSearchingRegistry(false);
       }
-    }, 300)
-  ).current;
+    }, 300);
+  }, [fetchRelationships]);
 
   const handleSearchChange = (e) => {
     const val = e.target.value;
     setSearchQuery(val);
-    debouncedSearch(val);
+    triggerRegistrySearch(val);
   };
 
   // Filter local patients
@@ -258,7 +269,7 @@ export function DoctorPatients() {
                 : 'Patients you prescribe medications for or who have active authorizations with you will appear here.'
             }
             actionLabel="Register New Patient"
-            onAction={() => setShowCreatePatient(true)}
+            action={() => setShowCreatePatient(true)}
           />
         ) : (
           <>

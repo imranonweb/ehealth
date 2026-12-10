@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { sanitizePostgrestSearch } from '../lib/utils';
 
 async function getPatientProfileId() {
   const { data: { user } } = await supabase.auth.getUser();
@@ -58,12 +59,50 @@ export const patientService = {
   async updatePatientProfile(profileId, updates) {
     const { data, error } = await supabase
       .from('patient_profiles')
-      .update(updates)
-      .eq('profile_id', profileId)
+      .upsert({ profile_id: profileId, ...updates }, { onConflict: 'profile_id' })
       .select()
       .single();
     if (error) throw error;
     return data;
+  },
+
+  /**
+   * Claim an unregistered walk-in patient record using Health ID + Phone + DOB.
+   */
+  async claimWalkInRecord(patientIdentifier, phone, dateOfBirth) {
+    const { data, error } = await supabase.rpc('claim_walkin_patient_record', {
+      p_patient_identifier: patientIdentifier,
+      p_phone: phone,
+      p_date_of_birth: dateOfBirth,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Fetch access & clinical audit logs targeting the current patient.
+   */
+  async getAuditLogs({ limit = 30 } = {}) {
+    const profileId = await getPatientProfileId();
+    if (!profileId) return [];
+
+    const { data, error } = await supabase
+      .from('audit_logs')
+      .select(`
+        id,
+        action,
+        entity_type,
+        entity_id,
+        metadata,
+        created_at,
+        actor:actor_user_id(id, full_name, role)
+      `)
+      .eq('target_patient_id', profileId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) throw error;
+    return data || [];
   },
 
   /**
@@ -80,8 +119,13 @@ export const patientService = {
       .order('record_date', { ascending: false })
       .range((page - 1) * perPage, page * perPage - 1);
 
+    const safeSearch = sanitizePostgrestSearch(search);
     if (type) query = query.eq('record_type', type);
-    if (search) query = query.or(`title.ilike.%${search}%,summary.ilike.%${search}%,provider_name.ilike.%${search}%,organization_name.ilike.%${search}%`);
+    if (safeSearch) {
+      query = query.or(
+        `title.ilike.%${safeSearch}%,summary.ilike.%${safeSearch}%,provider_name.ilike.%${safeSearch}%,organization_name.ilike.%${safeSearch}%`
+      );
+    }
 
     const { data, error, count } = await query;
     if (error) throw error;
@@ -106,8 +150,9 @@ export const patientService = {
       .order('prescription_date', { ascending: false })
       .range((page - 1) * perPage, page * perPage - 1);
 
-    if (search) {
-      query = query.ilike('diagnosis', `%${search}%`);
+    const safeSearch = sanitizePostgrestSearch(search);
+    if (safeSearch) {
+      query = query.ilike('diagnosis', `%${safeSearch}%`);
     }
 
     const { data, error, count } = await query;
@@ -133,8 +178,9 @@ export const patientService = {
       .order('report_date', { ascending: false })
       .range((page - 1) * perPage, page * perPage - 1);
 
-    if (search) {
-      query = query.or(`test_name.ilike.%${search}%,summary.ilike.%${search}%`);
+    const safeSearch = sanitizePostgrestSearch(search);
+    if (safeSearch) {
+      query = query.or(`test_name.ilike.%${safeSearch}%,summary.ilike.%${safeSearch}%`);
     }
 
     const { data, error, count } = await query;
@@ -160,8 +206,9 @@ export const patientService = {
       .order('admission_date', { ascending: false })
       .range((page - 1) * perPage, page * perPage - 1);
 
-    if (search) {
-      query = query.or(`reason.ilike.%${search}%,diagnosis_summary.ilike.%${search}%,department.ilike.%${search}%`);
+    const safeSearch = sanitizePostgrestSearch(search);
+    if (safeSearch) {
+      query = query.or(`reason.ilike.%${safeSearch}%,diagnosis_summary.ilike.%${safeSearch}%,department.ilike.%${safeSearch}%`);
     }
 
     const { data, error, count } = await query;

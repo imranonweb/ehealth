@@ -1,4 +1,4 @@
-import { Plus, Trash2, Pill } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 export function MedicationRows({ medications, onChange }) {
   const addRow = () => {

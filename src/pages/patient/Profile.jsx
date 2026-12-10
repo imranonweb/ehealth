@@ -1,28 +1,37 @@
 import { useState, useEffect } from 'react';
-import { User, Phone, Mail, MapPin, Calendar, Heart, ShieldCheck, Save, Loader2 } from 'lucide-react';
+import { Save, Link2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { patientService } from '../../services/patientService';
+import { validateRequired, validatePhone, validateDateNotFuture } from '../../lib/validators';
 import { formatPatientId, getInitials } from '../../lib/utils';
 import { ThemeSwitcher } from '../../components/ui/ThemeSwitcher';
+import { Button } from '../../components/ui/Button';
 
 export function PatientProfile() {
   const { profile, refreshProfile } = useAuth();
   const { success, error: toastError } = useToast();
 
   const [form, setForm] = useState({
-    fullName: '',
-    phone: '',
-    bloodGroup: '',
-    address: '',
-    emergencyContact: '',
-    allergies: '',
+    fullName: profile?.full_name || '',
+    phone: profile?.phone || '',
+    bloodGroup: profile?.blood_group || profile?.patient_profile?.blood_group || '',
+    address: profile?.address || '',
+    emergencyContact: profile?.patient_profile?.emergency_contact || '',
+    allergies: profile?.patient_profile?.allergies || '',
   });
-
   const [loading, setLoading] = useState(false);
 
+  const [claimForm, setClaimForm] = useState({
+    healthId: '',
+    phone: profile?.phone || '',
+    dateOfBirth: profile?.date_of_birth || '',
+  });
+  const [claiming, setClaiming] = useState(false);
+
   useEffect(() => {
-    if (profile) {
+    if (!profile) return undefined;
+    const t = Promise.resolve().then(() => {
       setForm({
         fullName: profile.full_name || '',
         phone: profile.phone || '',
@@ -31,28 +40,35 @@ export function PatientProfile() {
         emergencyContact: profile.patient_profile?.emergency_contact || '',
         allergies: profile.patient_profile?.allergies || '',
       });
-    }
+    });
+    return () => { void t; };
   }, [profile]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    const valErr =
+      validateRequired(form.fullName, 'Full name') ||
+      validatePhone(form.phone, { required: false });
 
+    if (valErr) {
+      toastError(valErr);
+      return;
+    }
+
+    setLoading(true);
     try {
       if (profile?.id) {
-        // Update main profile
         await patientService.updateProfile(profile.id, {
-          full_name: form.fullName,
-          phone: form.phone,
-          blood_group: form.bloodGroup,
-          address: form.address,
+          full_name: form.fullName.trim(),
+          phone: form.phone.trim() || null,
+          blood_group: form.bloodGroup || null,
+          address: form.address.trim() || null,
         });
 
-        // Update patient profile
         await patientService.updatePatientProfile(profile.id, {
-          emergency_contact: form.emergencyContact,
-          blood_group: form.bloodGroup,
-          allergies: form.allergies,
+          emergency_contact: form.emergencyContact.trim() || null,
+          blood_group: form.bloodGroup || null,
+          allergies: form.allergies.trim() || null,
         });
 
         await refreshProfile();
@@ -66,11 +82,39 @@ export function PatientProfile() {
     }
   };
 
+  const handleClaimWalkIn = async (e) => {
+    e.preventDefault();
+    const valErr =
+      validateRequired(claimForm.healthId, 'Walk-in Health ID') ||
+      validatePhone(claimForm.phone, { required: true }) ||
+      validateDateNotFuture(claimForm.dateOfBirth, 'Date of birth');
+
+    if (valErr) {
+      toastError(valErr);
+      return;
+    }
+
+    setClaiming(true);
+    try {
+      await patientService.claimWalkInRecord(
+        claimForm.healthId.trim(),
+        claimForm.phone.trim(),
+        claimForm.dateOfBirth
+      );
+      await refreshProfile();
+      setClaimForm({ healthId: '', phone: '', dateOfBirth: '' });
+      success('Walk-in medical records merged into your Health Vault successfully.');
+    } catch (err) {
+      toastError(err.message || 'Could not match walk-in record. Verify Health ID, phone, and date of birth.');
+    } finally {
+      setClaiming(false);
+    }
+  };
+
   const patientId = profile?.patient_profile?.patient_identifier || profile?.id;
 
   return (
-    <div className="dashboard-container" style={{ maxWidth: 840 }}>
-      {/* Header */}
+    <div className="dashboard-container centered-narrow">
       <div className="page-header" style={{ marginBottom: 'var(--sp-6)' }}>
         <div>
           <h1 className="page-title">Personal Medical Profile</h1>
@@ -90,7 +134,7 @@ export function PatientProfile() {
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>{profile?.full_name || 'Patient'}</h2>
               <div style={{ fontSize: '0.84375rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                Unique Health ID: <strong style={{ color: 'var(--accent)', letterSpacing: '0.04em' }}>{formatPatientId(patientId)}</strong>
+                Unique Health ID: <strong style={{ color: 'var(--accent-text)', letterSpacing: '0.04em' }}>{formatPatientId(patientId)}</strong>
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                 <span className="badge badge-success">Verified Patient</span>
@@ -107,16 +151,17 @@ export function PatientProfile() {
       </div>
 
       {/* Edit Form */}
-      <div className="card" style={{ padding: 'var(--sp-6)' }}>
+      <div className="card" style={{ padding: 'var(--sp-6)', marginBottom: 'var(--sp-6)' }}>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <h3 style={{ fontSize: '1rem', fontWeight: 700, borderBottom: '1px solid var(--border-default)', paddingBottom: 10, margin: 0 }}>
-            Basic & Contact Details
+            Basic &amp; Contact Details
           </h3>
 
           <div className="form-row">
             <div className="field">
-              <label className="field-label">Full Name</label>
+              <label htmlFor="patient-fullname" className="field-label">Full Name</label>
               <input
+                id="patient-fullname"
                 className="input"
                 type="text"
                 value={form.fullName}
@@ -126,8 +171,9 @@ export function PatientProfile() {
             </div>
 
             <div className="field">
-              <label className="field-label">Phone Number</label>
+              <label htmlFor="patient-phone" className="field-label">Phone Number</label>
               <input
+                id="patient-phone"
                 className="input"
                 type="tel"
                 value={form.phone}
@@ -138,8 +184,9 @@ export function PatientProfile() {
 
           <div className="form-row">
             <div className="field">
-              <label className="field-label">Email Address (Primary)</label>
+              <label htmlFor="patient-email" className="field-label">Email Address (Primary)</label>
               <input
+                id="patient-email"
                 className="input"
                 type="email"
                 value={profile?.email || ''}
@@ -148,8 +195,9 @@ export function PatientProfile() {
             </div>
 
             <div className="field">
-              <label className="field-label">Blood Group</label>
+              <label htmlFor="patient-blood-group" className="field-label">Blood Group</label>
               <select
+                id="patient-blood-group"
                 className="select"
                 value={form.bloodGroup}
                 onChange={(e) => setForm({ ...form, bloodGroup: e.target.value })}
@@ -168,8 +216,9 @@ export function PatientProfile() {
           </div>
 
           <div className="field">
-            <label className="field-label">Residential Address</label>
+            <label htmlFor="patient-address" className="field-label">Residential Address</label>
             <input
+              id="patient-address"
               className="input"
               type="text"
               placeholder="House, Road, Area, City"
@@ -179,13 +228,14 @@ export function PatientProfile() {
           </div>
 
           <h3 style={{ fontSize: '1rem', fontWeight: 700, borderBottom: '1px solid var(--border-default)', paddingBottom: 10, margin: '12px 0 0' }}>
-            Emergency & Clinical Information
+            Emergency &amp; Clinical Information
           </h3>
 
           <div className="form-row">
             <div className="field">
-              <label className="field-label">Emergency Contact</label>
+              <label htmlFor="patient-emergency" className="field-label">Emergency Contact</label>
               <input
+                id="patient-emergency"
                 className="input"
                 type="text"
                 placeholder="Name, Relationship & Phone Number"
@@ -195,8 +245,9 @@ export function PatientProfile() {
             </div>
 
             <div className="field">
-              <label className="field-label">Known Allergies</label>
+              <label htmlFor="patient-allergies" className="field-label">Known Allergies</label>
               <input
+                id="patient-allergies"
                 className="input"
                 type="text"
                 placeholder="e.g. Penicillin, Sulfa, Peanuts (or None recorded)"
@@ -207,17 +258,73 @@ export function PatientProfile() {
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-            <button type="submit" className="btn btn-primary btn-md" disabled={loading}>
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="spin" /> Saving Changes…
-                </>
-              ) : (
-                <>
-                  <Save size={16} /> Save Profile Changes
-                </>
-              )}
-            </button>
+            <Button type="submit" variant="primary" size="md" isLoading={loading} loadingLabel="Saving Changes…">
+              <Save size={16} /> Save Profile Changes
+            </Button>
+          </div>
+        </form>
+      </div>
+
+      {/* Claim Walk-In Health ID Section */}
+      <div className="card" style={{ padding: 'var(--sp-6)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <div style={{ width: 34, height: 34, borderRadius: 'var(--radius-md)', background: 'var(--accent-subtle)', color: 'var(--accent-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Link2 size={18} />
+          </div>
+          <div>
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>Claim Walk-In Medical Records</h3>
+            <p className="caption" style={{ marginTop: 2 }}>
+              If a clinic or lab created a temporary Health ID for you before you registered, verify all three fields below to merge those records into your account.
+            </p>
+          </div>
+        </div>
+
+        <form onSubmit={handleClaimWalkIn} style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 16 }}>
+          <div className="grid-3" style={{ gap: 12 }}>
+            <div className="field">
+              <label htmlFor="claim-health-id" className="field-label">Walk-In Health ID *</label>
+              <input
+                id="claim-health-id"
+                className="input"
+                type="text"
+                placeholder="P-XXXXXXXX"
+                value={claimForm.healthId}
+                onChange={(e) => setClaimForm({ ...claimForm, healthId: e.target.value })}
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="claim-phone" className="field-label">Registered Phone *</label>
+              <input
+                id="claim-phone"
+                className="input"
+                type="tel"
+                placeholder="+88017..."
+                value={claimForm.phone}
+                onChange={(e) => setClaimForm({ ...claimForm, phone: e.target.value })}
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="claim-dob" className="field-label">Date of Birth *</label>
+              <input
+                id="claim-dob"
+                className="input"
+                type="date"
+                max={new Date().toISOString().split('T')[0]}
+                value={claimForm.dateOfBirth}
+                onChange={(e) => setClaimForm({ ...claimForm, dateOfBirth: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <span className="caption" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck size={14} color="var(--accent-text)" /> Requires exact match on Health ID, phone, and DOB.
+            </span>
+            <Button type="submit" variant="secondary" size="md" isLoading={claiming} loadingLabel="Verifying…">
+              <Link2 size={15} /> Verify &amp; Claim Records
+            </Button>
           </div>
         </form>
       </div>

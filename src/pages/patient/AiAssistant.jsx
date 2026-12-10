@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import {
-  Sparkles, Pill, FlaskConical, AlertTriangle, Search, BookOpen, Loader2
+  Sparkles, Pill, FlaskConical, AlertTriangle, Search, BookOpen, Lock, Info
 } from 'lucide-react';
-import { useAuth } from '../../contexts/AuthContext';
 import { aiService } from '../../services/aiService';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { Button } from '../../components/ui/Button';
 
 const sampleTerms = [
   {
@@ -34,23 +35,28 @@ const sampleTerms = [
 ];
 
 export function PatientAiAssistant() {
-  const { profile } = useAuth();
+  const { language, t } = useLanguage();
   const [selectedTool, setSelectedTool] = useState('term');
   const [queryTerm, setQueryTerm] = useState('');
   const [termResult, setTermResult] = useState(null);
   const [inputText, setInputText] = useState('');
   const [explanationOutput, setExplanationOutput] = useState(null);
+  const [aiStatus, setAiStatus] = useState({ source: null, isUnavailable: false });
   const [loading, setLoading] = useState(false);
 
   const handleLookupTerm = async (termObj) => {
     setQueryTerm(termObj.term);
     setLoading(true);
+    setAiStatus({ source: null, isUnavailable: false });
     try {
-      const res = await aiService.explainMedicalContent({ action: 'explain_term', term: termObj.term });
+      const res = await aiService.explainMedicalContent({ action: 'explain_term', term: termObj.term, language });
+      setAiStatus({ source: res.source, isUnavailable: Boolean(res.isUnavailable) });
       setTermResult({
         term: termObj.term,
-        meaning: res.explanation,
+        meaning: res.explanation || termObj.meaning,
         category: termObj.category || 'Clinical Term',
+        source: res.source,
+        isUnavailable: Boolean(res.isUnavailable && !termObj.meaning),
       });
     } finally {
       setLoading(false);
@@ -62,12 +68,16 @@ export function PatientAiAssistant() {
     if (!queryTerm.trim()) return;
 
     setLoading(true);
+    setAiStatus({ source: null, isUnavailable: false });
     try {
-      const res = await aiService.explainMedicalContent({ action: 'explain_term', term: queryTerm.trim() });
+      const res = await aiService.explainMedicalContent({ action: 'explain_term', term: queryTerm.trim(), language });
+      setAiStatus({ source: res.source, isUnavailable: Boolean(res.isUnavailable) });
       setTermResult({
         term: queryTerm.trim(),
         meaning: res.explanation,
         category: 'Clinical Terminology',
+        source: res.source,
+        isUnavailable: Boolean(res.isUnavailable),
       });
     } finally {
       setLoading(false);
@@ -77,9 +87,11 @@ export function PatientAiAssistant() {
   const handleGenerateExplanation = async () => {
     if (!inputText.trim()) return;
     setLoading(true);
+    setAiStatus({ source: null, isUnavailable: false });
     try {
       const action = selectedTool === 'prescription' ? 'explain_prescription' : 'explain_report';
-      const res = await aiService.explainMedicalContent({ action, text: inputText.trim() });
+      const res = await aiService.explainMedicalContent({ action, text: inputText.trim(), language });
+      setAiStatus({ source: res.source, isUnavailable: Boolean(res.isUnavailable) });
       setExplanationOutput(res.explanation);
     } finally {
       setLoading(false);
@@ -93,17 +105,17 @@ export function PatientAiAssistant() {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
             <span className="badge badge-primary">
-              <Sparkles size={13} /> Educational Assistant
+              <Sparkles size={13} /> {t('ai.badge')}
             </span>
             <span className="badge" style={{ background: 'var(--bg-surface-muted)', color: 'var(--text-muted)' }}>
-              Non-Diagnostic
+              {t('ai.nonDiagnostic')}
             </span>
           </div>
           <h1 className="page-title">
-            AI Health Explanation Assistant
+            {t('ai.title')}
           </h1>
           <p className="page-sub">
-            Understand medical terminology, medication schedules, and laboratory report findings in plain language.
+            {t('ai.subtitle')}
           </p>
         </div>
       </div>
@@ -120,24 +132,47 @@ export function PatientAiAssistant() {
           <AlertTriangle size={20} color="var(--color-warning)" style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
             <h4 style={{ margin: '0 0 4px', fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Mandatory Medical & Safety Disclaimer
+              {t('ai.disclaimerTitle')}
             </h4>
             <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-primary)', lineHeight: 1.5 }}>
-              <strong>AI-generated information is for educational purposes only. Always verify medical information with your healthcare professional and the original medical document.</strong>
+              <strong>{t('ai.disclaimerPrimary')}</strong>
             </p>
             <div style={{ marginTop: 6, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              The AI assistant will <strong>never</strong> diagnose conditions, prescribe medications, change dosages, recommend stopping prescribed therapies, or replace professional clinical judgment.
+              {t('ai.disclaimerSecondary')}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Offline / Glossary Mode Notice */}
+      {(aiStatus.source === 'offline' || aiStatus.source === 'dictionary') && (
+        <div
+          className="card"
+          role="status"
+          style={{
+            padding: '12px 16px',
+            marginBottom: 'var(--sp-5)',
+            backgroundColor: 'var(--color-blue-bg)',
+            border: '1px solid rgba(37, 99, 235, 0.25)',
+            borderRadius: 'var(--radius-md)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <Info size={18} color="var(--color-blue)" style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+            {t('ai.offlineBanner')}
+          </span>
+        </div>
+      )}
 
       {/* Tool Selector Tabs */}
       <div className="grid-3" style={{ gap: 'var(--sp-4)', marginBottom: 'var(--sp-6)' }}>
         <button
           type="button"
           className="card card-hover"
-          onClick={() => { setSelectedTool('term'); setExplanationOutput(null); }}
+          onClick={() => { setSelectedTool('term'); setExplanationOutput(null); setAiStatus({ source: null, isUnavailable: false }); }}
           style={{
             padding: 'var(--sp-5)',
             textAlign: 'left',
@@ -160,7 +195,7 @@ export function PatientAiAssistant() {
         <button
           type="button"
           className="card card-hover"
-          onClick={() => { setSelectedTool('prescription'); setExplanationOutput(null); }}
+          onClick={() => { setSelectedTool('prescription'); setExplanationOutput(null); setAiStatus({ source: null, isUnavailable: false }); }}
           style={{
             padding: 'var(--sp-5)',
             textAlign: 'left',
@@ -183,7 +218,7 @@ export function PatientAiAssistant() {
         <button
           type="button"
           className="card card-hover"
-          onClick={() => { setSelectedTool('report'); setExplanationOutput(null); }}
+          onClick={() => { setSelectedTool('report'); setExplanationOutput(null); setAiStatus({ source: null, isUnavailable: false }); }}
           style={{
             padding: 'var(--sp-5)',
             textAlign: 'left',
@@ -226,9 +261,9 @@ export function PatientAiAssistant() {
                 style={{ width: '100%' }}
               />
             </div>
-            <button type="submit" className="btn btn-primary btn-md" disabled={loading}>
-              {loading ? <Loader2 size={16} className="spin" /> : 'Explain Term'}
-            </button>
+            <Button type="submit" variant="primary" size="md" isLoading={loading} loadingLabel="Analyzing…">
+              Explain Term
+            </Button>
           </form>
 
           {/* Quick Clickable Suggestions */}
@@ -256,7 +291,7 @@ export function PatientAiAssistant() {
             <div style={{
               padding: '18px 20px',
               backgroundColor: 'var(--bg-surface-muted)',
-              border: '1.5px solid var(--accent)',
+              border: `1.5px solid ${termResult.isUnavailable ? 'var(--color-warning)' : 'var(--accent)'}`,
               borderRadius: 'var(--radius-lg)',
               animation: 'fadeIn 0.2s ease both',
             }}>
@@ -268,9 +303,15 @@ export function PatientAiAssistant() {
                   {termResult.category}
                 </span>
               </div>
-              <p style={{ fontSize: '0.84375rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>
-                {termResult.meaning}
-              </p>
+              {termResult.meaning ? (
+                <p style={{ fontSize: '0.84375rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>
+                  {termResult.meaning}
+                </p>
+              ) : (
+                <p style={{ fontSize: '0.84375rem', color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                  Live AI explanation is currently unavailable and no matching entry was found in the local medical glossary. Please consult your physician or pharmacist for clarification.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -298,23 +339,20 @@ export function PatientAiAssistant() {
           />
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <span className="caption">
-              🔒 Educational assistance only.
+            <span className="caption" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Lock size={13} aria-hidden="true" /> Educational assistance only.
             </span>
-            <button
+            <Button
               type="button"
-              className="btn btn-primary btn-md"
+              variant="primary"
+              size="md"
               onClick={handleGenerateExplanation}
-              disabled={loading || !inputText.trim()}
+              isLoading={loading}
+              loadingLabel="Analyzing text…"
+              disabled={!inputText.trim()}
             >
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="spin" /> Analyzing text…
-                </>
-              ) : (
-                'Generate Plain Explanation'
-              )}
-            </button>
+              Generate Plain Explanation
+            </Button>
           </div>
 
           {explanationOutput && (
@@ -333,6 +371,21 @@ export function PatientAiAssistant() {
                 AI Plain-Language Explanation
               </div>
               {explanationOutput}
+            </div>
+          )}
+
+          {!explanationOutput && aiStatus.isUnavailable && !loading && (
+            <div style={{
+              marginTop: 20,
+              padding: '16px 20px',
+              backgroundColor: 'var(--color-warning-bg)',
+              border: '1.5px solid rgba(217, 119, 6, 0.35)',
+              borderRadius: 'var(--radius-lg)',
+              fontSize: '0.84375rem',
+              color: 'var(--text-primary)',
+              lineHeight: 1.6,
+            }}>
+              Live AI analysis is currently unavailable while offline. To protect clinical accuracy, full prescription and lab-report breakdowns require an active AI connection. Please review the original document with your physician or pharmacist.
             </div>
           )}
         </div>

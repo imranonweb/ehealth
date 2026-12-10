@@ -1,21 +1,35 @@
-import { useState } from 'react';
-import { Activity, Search, Pill, FlaskConical, BedDouble, RefreshCw } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Search, Pill, FlaskConical, BedDouble, RefreshCw } from 'lucide-react';
 import { useMedicalRecords } from '../../hooks/useMedicalRecords';
 import { MedicalTimeline } from '../../components/records/MedicalTimeline';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
+import { Pagination } from '../../components/ui/Pagination';
+
+const PER_PAGE = 20;
 
 export function MedicalHistory() {
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('search') || '';
   const [filterType, setFilterType] = useState('');
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState(initialQuery);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);
   const [page, setPage] = useState(1);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
   const { records, total, loading, error, refresh } = useMedicalRecords({
     type: filterType || null,
-    search: search || '',
+    search: debouncedSearch,
     page,
-    perPage: 30,
+    perPage: PER_PAGE,
   });
 
   const handleViewDetail = (record) => {
@@ -29,13 +43,12 @@ export function MedicalHistory() {
   };
 
   const handleSearchChange = (e) => {
-    setSearch(e.target.value);
+    setSearchInput(e.target.value);
     setPage(1);
   };
 
   return (
     <div className="dashboard-container">
-      {/* Header */}
       <div className="page-header" style={{ marginBottom: 'var(--sp-6)' }}>
         <div>
           <h1 className="page-title">Medical History Timeline</h1>
@@ -54,23 +67,21 @@ export function MedicalHistory() {
         </button>
       </div>
 
-      {/* Filter and Search Bar */}
       <div className="card" style={{ padding: 'var(--sp-4)', marginBottom: 'var(--sp-6)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Search Input */}
           <div style={{ position: 'relative', flex: 1, minWidth: 260 }}>
             <Search size={16} className="input-icon" />
             <input
               type="text"
               className="input has-icon"
+              aria-label="Search medical timeline"
               placeholder="Search diagnoses, doctors, hospital departments, or lab tests..."
-              value={search}
+              value={searchInput}
               onChange={handleSearchChange}
               style={{ width: '100%' }}
             />
           </div>
 
-          {/* Type Filter Buttons */}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -104,11 +115,10 @@ export function MedicalHistory() {
         </div>
       </div>
 
-      {/* Timeline Stream */}
       <div className="card" style={{ padding: 'var(--sp-6)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--sp-5)' }}>
           <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            Showing {records.length} {filterType ? filterType.replace('_', ' ') : 'clinical'} record(s)
+            Showing {records.length} of {total} {filterType ? filterType.replace('_', ' ') : 'clinical'} record(s)
           </div>
         </div>
 
@@ -119,9 +129,15 @@ export function MedicalHistory() {
           onViewDetail={handleViewDetail}
           emptyMessage="No clinical records match your current filter or search criteria."
         />
+
+        <Pagination
+          page={page}
+          perPage={PER_PAGE}
+          total={total}
+          onPageChange={setPage}
+        />
       </div>
 
-      {/* Record Drawer */}
       <RecordDetailDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}

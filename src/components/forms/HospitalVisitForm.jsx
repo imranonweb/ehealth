@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { BedDouble, Save, Loader2 } from 'lucide-react';
+import { Save, Loader2 } from 'lucide-react';
 import { PatientSearch } from './PatientSearch';
+import { Button } from '../ui/Button';
 import { hospitalService } from '../../services/hospitalService';
 import { searchService } from '../../services/searchService';
 import { useToast } from '../../contexts/ToastContext';
@@ -9,12 +10,12 @@ import { useToast } from '../../contexts/ToastContext';
 export function HospitalVisitForm({ onSuccess, redirectPath = '/hospital/visits' }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const urlPatientId = searchParams.get('patientId');
   const { success, error: toastError } = useToast();
 
   const [selectedPatient, setSelectedPatient] = useState(location.state?.patient || null);
-  const [loadingPatient, setLoadingPatient] = useState(false);
+  const [loadingPatient, setLoadingPatient] = useState(Boolean(urlPatientId && !location.state?.patient));
   const [visitType, setVisitType] = useState('outpatient');
   const [department, setDepartment] = useState('General Medicine');
   const [admissionDate, setAdmissionDate] = useState(new Date().toISOString().split('T')[0]);
@@ -25,22 +26,31 @@ export function HospitalVisitForm({ onSuccess, redirectPath = '/hospital/visits'
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (urlPatientId && !selectedPatient) {
-      setLoadingPatient(true);
-      searchService.getPatientById(urlPatientId)
-        .then((p) => {
-          if (p) setSelectedPatient(p);
-        })
-        .finally(() => {
-          setLoadingPatient(false);
-        });
-    }
-  }, [urlPatientId]);
+    if (!urlPatientId || selectedPatient) return undefined;
+    let cancelled = false;
+
+    searchService.getPatientById(urlPatientId)
+      .then((p) => {
+        if (!cancelled && p) setSelectedPatient(p);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPatient(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [urlPatientId, selectedPatient]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedPatient) {
       toastError('Please select a patient.');
+      return;
+    }
+
+    if (dischargeDate && admissionDate && dischargeDate < admissionDate) {
+      toastError('Discharge date cannot be earlier than the admission date.');
       return;
     }
 
@@ -143,10 +153,12 @@ export function HospitalVisitForm({ onSuccess, redirectPath = '/hospital/visits'
           </div>
 
           <div className="field">
-            <label className="field-label">Discharge Date (Optional)</label>
+            <label htmlFor="visit-discharge-date" className="field-label">Discharge Date (Optional)</label>
             <input
+              id="visit-discharge-date"
               className="input"
               type="date"
+              min={admissionDate || undefined}
               value={dischargeDate}
               onChange={(e) => setDischargeDate(e.target.value)}
             />
@@ -205,21 +217,16 @@ export function HospitalVisitForm({ onSuccess, redirectPath = '/hospital/visits'
         >
           Cancel
         </button>
-        <button
+        <Button
           type="submit"
-          className="btn btn-primary btn-lg"
-          disabled={loading || !selectedPatient}
+          variant="primary"
+          size="lg"
+          isLoading={loading}
+          loadingLabel="Creating Visit Record…"
+          disabled={!selectedPatient}
         >
-          {loading ? (
-            <>
-              <Loader2 size={16} className="spin" /> Creating Visit Record…
-            </>
-          ) : (
-            <>
-              <Save size={16} /> Save Visit Record
-            </>
-          )}
-        </button>
+          <Save size={16} /> Save Visit Record
+        </Button>
       </div>
     </form>
   );

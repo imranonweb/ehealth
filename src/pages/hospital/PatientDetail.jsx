@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
-  User, BedDouble, ChevronLeft, ShieldAlert, ShieldCheck,
-  Clock, ShieldX, Loader2,
+  BedDouble, ChevronLeft, ShieldAlert, ShieldCheck,
+  Clock, ShieldX,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -11,7 +11,7 @@ import { AccessRequestModal } from '../../components/access/AccessRequestModal';
 import { MedicalTimeline } from '../../components/records/MedicalTimeline';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
 import { SkeletonCard, SkeletonTimeline } from '../../components/ui/Skeleton';
-import { formatPatientId, getInitials, formatDate } from '../../lib/utils';
+import { formatPatientId, getInitials, formatDate, normalizePatientProfile } from '../../lib/utils';
 
 export function HospitalPatientDetail() {
   const { id } = useParams();
@@ -21,7 +21,6 @@ export function HospitalPatientDetail() {
   const [timeline, setTimeline] = useState([]);
   const [loading, setLoading] = useState(true);
   const [accessStatus, setAccessStatus] = useState(null); // null | 'active' | 'pending' | 'revoked'
-  const [relationshipId, setRelationshipId] = useState(null);
   const [orgId, setOrgId] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -56,7 +55,6 @@ export function HospitalPatientDetail() {
           .limit(1);
 
         const rel = relRows?.[0] ?? null;
-        setRelationshipId(rel?.id ?? null);
         setAccessStatus(rel?.status ?? null);
 
         // 3. Fetch patient identity (available via search RPC — identity only)
@@ -87,12 +85,17 @@ export function HospitalPatientDetail() {
     setDrawerOpen(true);
   };
 
-  const handleRequestSent = (status) => {
-    // Optimistically update UI after consent request submitted
+  const handleRequestSent = async (status) => {
     if (status === 'pending' || status === 'already_pending') {
       setAccessStatus('pending');
     } else if (status === 'already_active') {
       setAccessStatus('active');
+      const { data: records } = await supabase
+        .from('medical_records')
+        .select('*')
+        .eq('patient_id', id)
+        .order('record_date', { ascending: false });
+      setTimeline(records || []);
     }
   };
 
@@ -122,12 +125,10 @@ export function HospitalPatientDetail() {
     );
   }
 
-  const patProf = Array.isArray(patient.patient_profiles)
-    ? patient.patient_profiles[0]
-    : (patient.patient_profiles || patient);
-  const patientId = patProf?.patient_identifier || patient.patient_identifier || patient.id;
-  const allergies = patProf?.allergies || patient.allergies || 'None reported';
-  const bloodGroup = patient.blood_group || patProf?.blood_group || 'Not set';
+  const patProf = normalizePatientProfile(patient);
+  const patientId = patProf.patient_identifier || patient.id;
+  const allergies = patProf.allergies || 'None reported';
+  const bloodGroup = patProf.blood_group || 'Not set';
 
   // ── Render consent-gate panel ─────────────────────────────────────
   const renderAccessPanel = () => {
@@ -142,7 +143,7 @@ export function HospitalPatientDetail() {
           <Clock size={36} style={{ color: 'var(--color-warning)', marginBottom: 12 }} />
           <h3 style={{ color: 'var(--color-warning)', marginBottom: 8 }}>Access Request Pending</h3>
           <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', maxWidth: 420, margin: '0 auto' }}>
-            Your request to view this patient''s medical history has been sent.
+            Your request to view this patient&apos;s medical history has been sent.
             Access will be granted once the patient approves.
           </p>
         </div>
@@ -178,7 +179,7 @@ export function HospitalPatientDetail() {
         <ShieldAlert size={36} style={{ color: 'var(--accent)', marginBottom: 12 }} />
         <h3 style={{ marginBottom: 8 }}>Patient Consent Required</h3>
         <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)', maxWidth: 440, margin: '0 auto 20px' }}>
-          To view this patient''s complete medical history, you must first submit an access request.
+          To view this patient&apos;s complete medical history, you must first submit an access request.
           The patient will receive a notification and must approve before records are visible.
         </p>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -207,10 +208,10 @@ export function HospitalPatientDetail() {
       </Link>
 
       {/* Patient Header Card */}
-      <div className="card" style={{ padding: 'var(--sp-6)', marginBottom: 'var(--sp-6)' }}>
+      <div className="card patient-context-ribbon" style={{ padding: 'var(--sp-6)', marginBottom: 'var(--sp-6)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            <div className="avatar avatar-lg avatar-green">
+            <div className="avatar avatar-lg avatar-teal">
               {getInitials(patient.full_name)}
             </div>
             <div>
@@ -218,18 +219,23 @@ export function HospitalPatientDetail() {
                 {patient.full_name}
               </h1>
               <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 4 }}>
-                Health ID: <strong style={{ color: 'var(--accent)' }}>{formatPatientId(patientId)}</strong>
+                Health ID: <strong style={{ color: 'var(--accent-text)' }}>{formatPatientId(patientId)}</strong>
                 {' '}&middot; Gender: {patient.gender || '—'}
                 {' '}&middot; DOB: {formatDate(patient.date_of_birth)}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {accessStatus === 'active' && (
-              <Link to={`/hospital/visits/new?patientId=${patient.id}`} className="btn btn-primary btn-md">
-                <BedDouble size={16} /> Record Admission
-              </Link>
+              <>
+                <Link to={`/hospital/visits/new?patientId=${patient.id}`} className="btn btn-primary btn-md">
+                  <BedDouble size={16} /> Record Admission
+                </Link>
+                <Link to={`/hospital/prescriptions/new?patientId=${patient.id}`} className="btn btn-secondary btn-md">
+                  Issue Prescription
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -248,7 +254,7 @@ export function HospitalPatientDetail() {
             <div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>Emergency Contact</div>
               <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
-                {patient.patient_profiles?.[0]?.emergency_contact || 'None listed'}
+                {patProf.emergency_contact || 'None listed'}
               </div>
             </div>
           </div>

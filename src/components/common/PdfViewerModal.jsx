@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, Download, Maximize2, Minimize2,
@@ -6,6 +6,7 @@ import {
   ZoomIn, ZoomOut, RotateCw, ExternalLink, ShieldCheck
 } from 'lucide-react';
 import { storageService } from '../../services/storageService';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import './PdfViewerModal.css';
 
 /**
@@ -28,7 +29,6 @@ export function PdfViewerModal({
   const [signedUrl, setSignedUrl] = useState(fileUrl || null);
   const [blobUrl, setBlobUrl] = useState(null);
   const [detectedType, setDetectedType] = useState(null); // 'pdf' | 'image' | 'other'
-  const [fileSize, setFileSize] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -39,6 +39,9 @@ export function PdfViewerModal({
 
   const modalRef = useRef(null);
   const activeBlobUrlRef = useRef(null);
+  const reqSeqRef = useRef(0);
+
+  useFocusTrap(modalRef, isOpen, onClose);
 
   // Derive file name
   const fileName = useMemo(() => {
@@ -56,25 +59,24 @@ export function PdfViewerModal({
     return 'medical_document';
   }, [targetPath, fileUrl]);
 
-  // Clean up any generated blob URL
-  const cleanupBlob = () => {
+  const cleanupBlob = useCallback(() => {
     if (activeBlobUrlRef.current) {
       URL.revokeObjectURL(activeBlobUrlRef.current);
       activeBlobUrlRef.current = null;
     }
     setBlobUrl(null);
-  };
+  }, []);
 
-  // Determine initial file type based on extension
   const detectFileTypeFromPath = (pathOrUrl) => {
     if (!pathOrUrl) return 'pdf';
     const clean = pathOrUrl.split('?')[0].toLowerCase();
     if (clean.endsWith('.pdf')) return 'pdf';
-    if (/\.(jpg|jpeg|png|webp|gif|bmp|svg)$/i.test(clean)) return 'image';
+    if (/\.(jpg|jpeg|png|webp)$/i.test(clean)) return 'image';
     return 'other';
   };
 
-  const loadDocument = async () => {
+  const loadDocument = useCallback(async () => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setError(null);
     cleanupBlob();
@@ -84,7 +86,6 @@ export function PdfViewerModal({
     try {
       let directUrl = fileUrl;
 
-      // 1. Get signed URL from Supabase if not provided
       if (!directUrl && targetPath) {
         directUrl = await storageService.getSignedUrl(targetPath);
       }
@@ -93,17 +94,17 @@ export function PdfViewerModal({
         throw new Error('No document path or URL provided.');
       }
 
+      if (seq !== reqSeqRef.current) return;
       setSignedUrl(directUrl);
 
-      // 2. Fetch as blob to prevent IDM extension auto-interception and detect exact MIME
       const initialType = detectFileTypeFromPath(targetPath || directUrl);
-      
+
       try {
         const res = await fetch(directUrl);
         if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-        
+
         const blob = await res.blob();
-        setFileSize(blob.size);
+        if (seq !== reqSeqRef.current) return;
 
         const mime = blob.type.toLowerCase();
         let finalType = initialType;
@@ -115,46 +116,66 @@ export function PdfViewerModal({
 
         setDetectedType(finalType);
 
-        // Create local object URL for in-app preview
         const localBlobUrl = URL.createObjectURL(blob);
+        if (activeBlobUrlRef.current) {
+          URL.revokeObjectURL(activeBlobUrlRef.current);
+        }
         activeBlobUrlRef.current = localBlobUrl;
         setBlobUrl(localBlobUrl);
       } catch (fetchErr) {
         console.warn('[PdfViewerModal] Direct blob fetch failed, falling back to signed URL:', fetchErr);
-        // Fallback: Use signed URL directly
+        if (seq !== reqSeqRef.current) return;
         setDetectedType(initialType);
         setBlobUrl(directUrl);
       }
-
     } catch (err) {
       console.error('[PdfViewerModal] Failed to load document:', err);
-      setError('Unable to load document. You may not be authorized to view this record or the file may be missing.');
+      if (seq === reqSeqRef.current) {
+        setError('Unable to load document. You may not be authorized to view this record or the file may be missing.');
+      }
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [cleanupBlob, fileUrl, targetPath]);
 
   useEffect(() => {
     if (isOpen) {
-      setIsFullscreen(false);
-      loadDocument();
+      Promise.resolve().then(() => {
+        setIsFullscreen(false);
+        loadDocument();
+      });
     } else {
-      cleanupBlob();
-      setSignedUrl(null);
-      setError(null);
+      ++reqSeqRef.current;
+      Promise.resolve().then(() => {
+        cleanupBlob();
+        setSignedUrl(null);
+        setError(null);
+      });
     }
 
     return () => {
       cleanupBlob();
     };
-  }, [isOpen, targetPath, fileUrl]);
+  }, [isOpen, loadDocument, cleanupBlob]);
 
-  // Handle ESC and keyboard shortcuts
   useEffect(() => {
-    if (!isOpen) return;
+    const handleFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
+
+  // Handle ESC and keyboard shortcuts (capture phase stops underlying Drawer from also closing)
+  useEffect(() => {
+    if (!isOpen) return undefined;
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
         onClose?.();
       } else if (detectedType === 'image') {
         if (e.key === '+' || e.key === '=') {
@@ -170,8 +191,8 @@ export function PdfViewerModal({
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, detectedType, onClose]);
 
   if (!isOpen) return null;
@@ -179,22 +200,22 @@ export function PdfViewerModal({
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       modalRef.current?.requestFullscreen?.();
-      setIsFullscreen(true);
     } else {
       document.exitFullscreen?.();
-      setIsFullscreen(false);
     }
   };
 
   const handleDownload = () => {
-    const urlToDownload = signedUrl || blobUrl;
+    const urlToDownload = blobUrl || signedUrl;
     if (!urlToDownload) return;
 
     const a = document.createElement('a');
     a.href = urlToDownload;
     a.download = fileName;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
+    if (!blobUrl) {
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Save, Loader2, Clock, ShieldAlert, ShieldX, ShieldCheck, X, FileText, CheckCircle2 } from 'lucide-react';
+import { Save, Loader2, Clock, ShieldX, ShieldCheck, X } from 'lucide-react';
 import { PatientSearch } from './PatientSearch';
+import { LabParameterRows } from './LabParameterRows';
 import { FileUpload } from '../ui/FileUpload';
 import { Button } from '../ui/Button';
 import { AccessRequestModal } from '../access/AccessRequestModal';
@@ -35,26 +36,30 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
   const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
   const [summary, setSummary] = useState('');
   const [doctorNotes, setDoctorNotes] = useState('');
+  const [testResults, setTestResults] = useState([]);
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const profileId = profile?.id;
+  const profileRole = profile?.role;
+
   // 1. Resolve organization ID for current diagnostics account
   useEffect(() => {
-    if (!profile?.id) return;
+    if (!profileId) return;
     supabase
       .from('organizations')
       .select('id')
-      .eq('profile_id', profile.id)
+      .eq('profile_id', profileId)
       .maybeSingle()
       .then(({ data }) => {
         if (data?.id) setOrgId(data.id);
       });
-  }, [profile?.id]);
+  }, [profileId]);
 
   // 2. Fetch patient details and check authorization for a given patient ID
   const loadAndVerifyPatient = useCallback(async (patientId) => {
-    if (!patientId || !profile?.id) {
+    if (!patientId || !profileId) {
       setSelectedPatient(null);
       setAccessStatus(null);
       return;
@@ -62,42 +67,39 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
 
     setLoadingPatient(true);
     try {
-      // 1. Resolve organization ID
       let currentOrgId = orgId;
-      if (!currentOrgId && (profile.role === 'diagnostics' || profile.role === 'hospital')) {
+      if (!currentOrgId && (profileRole === 'diagnostics' || profileRole === 'hospital')) {
         const { data: orgData } = await supabase
           .from('organizations')
           .select('id')
-          .eq('profile_id', profile.id)
+          .eq('profile_id', profileId)
           .maybeSingle();
         currentOrgId = orgData?.id || null;
         if (currentOrgId) setOrgId(currentOrgId);
       }
 
-      // 2. Check relationship specifically for this organization
       let queryBuilder = supabase
         .from('patient_provider_relationships')
         .select('id, status, organization_id, provider_profile_id')
         .eq('patient_profile_id', patientId);
 
       if (currentOrgId) {
-        queryBuilder = queryBuilder.or(`organization_id.eq.${currentOrgId},provider_profile_id.eq.${profile.id}`);
+        queryBuilder = queryBuilder.or(`organization_id.eq.${currentOrgId},provider_profile_id.eq.${profileId}`);
       } else {
-        queryBuilder = queryBuilder.eq('provider_profile_id', profile.id);
+        queryBuilder = queryBuilder.eq('provider_profile_id', profileId);
       }
 
       const { data: relRows } = await queryBuilder.order('created_at', { ascending: false });
 
       const match = (relRows || []).find((rel) => {
         const belongsToThisOrg = currentOrgId && rel.organization_id === currentOrgId;
-        const belongsToThisProvider = rel.provider_profile_id === profile.id;
+        const belongsToThisProvider = rel.provider_profile_id === profileId;
         return belongsToThisOrg || belongsToThisProvider;
       });
 
       const determinedStatus = match?.status || 'none';
       setAccessStatus(determinedStatus);
 
-      // 3. Fetch patient identity
       const patientData = await searchService.getPatientById(patientId);
       setSelectedPatient(patientData || null);
     } catch (err) {
@@ -105,13 +107,13 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
     } finally {
       setLoadingPatient(false);
     }
-  }, [profile?.id, profile?.role, orgId]);
+  }, [profileId, profileRole, orgId]);
 
   // Pre-populate if patientId was passed in the URL query string
   useEffect(() => {
-    if (urlPatientId) {
-      loadAndVerifyPatient(urlPatientId);
-    }
+    if (!urlPatientId) return undefined;
+    const t = Promise.resolve().then(() => loadAndVerifyPatient(urlPatientId));
+    return () => { void t; };
   }, [urlPatientId, loadAndVerifyPatient]);
 
   const handlePatientSelect = (patient) => {
@@ -140,15 +142,16 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
     }
 
     setLoading(true);
+    let uploadedPath = null;
     try {
-      let documentPath = null;
-
       if (file) {
         setUploading(true);
         const uploadResult = await storageService.uploadFile(file, selectedPatient.id, 'diagnostic_reports', orgId);
-        documentPath = uploadResult.path;
+        uploadedPath = uploadResult.path;
         setUploading(false);
       }
+
+      const cleanResults = testResults.filter((r) => r.parameter?.trim() && r.value?.trim());
 
       const payload = {
         patient_id: selectedPatient.id,
@@ -157,7 +160,9 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
         report_date: reportDate,
         summary: summary.trim(),
         doctor_notes: doctorNotes.trim(),
-        document_path: documentPath,
+        test_results: cleanResults,
+        document_path: uploadedPath,
+        file_meta: file ? { name: file.name, type: file.type, size: file.size } : null,
       };
 
       const result = await diagnosticsService.createReport(payload);
@@ -169,6 +174,9 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
         navigate(redirectPath);
       }
     } catch (err) {
+      if (uploadedPath) {
+        storageService.deleteFile(uploadedPath).catch(() => {});
+      }
       console.error('Failed to create diagnostic report:', err);
       toastError(err.message || 'Failed to upload report');
     } finally {
@@ -212,7 +220,7 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
                     <span style={{ fontWeight: 700, fontSize: '1.0625rem', color: 'var(--text-primary)' }}>
                       {selectedPatient.full_name}
                     </span>
-                    <AccessStatusBadge status={accessStatus === 'none' ? 'active' : accessStatus} />
+                    <AccessStatusBadge status={accessStatus} />
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: 4 }}>
                     Patient ID: <strong style={{ color: 'var(--accent)', fontFamily: 'monospace' }}>
@@ -374,6 +382,11 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
         </div>
       </div>
 
+      {/* Structured Test Parameters */}
+      <div className="card" style={{ padding: 'var(--sp-6)' }}>
+        <LabParameterRows rows={testResults} onChange={setTestResults} />
+      </div>
+
       {/* 3. Document Attachment */}
       <div className="card" style={{ padding: 'var(--sp-6)' }}>
         <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 14 }}>
@@ -384,7 +397,6 @@ export function DiagnosticReportForm({ onSuccess, redirectPath = '/diagnostics/r
           onFileSelect={setFile}
           onRemove={() => setFile(null)}
           uploading={uploading}
-          disabled={loading}
         />
       </div>
 

@@ -1,185 +1,142 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { patientService } from '../services/patientService';
 
-/**
- * Hook for fetching medical history timeline.
- */
+function useAsyncQuery(fetcher, deps) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [tick, setTick] = useState(0);
+  const seqRef = useRef(0);
+
+  const refresh = useCallback(() => {
+    setTick((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    const seq = ++seqRef.current;
+    let active = true;
+
+    Promise.resolve()
+      .then(() => {
+        if (active && seq === seqRef.current) {
+          setLoading(true);
+          setError(null);
+        }
+        return fetcher();
+      })
+      .then((res) => {
+        if (active && seq === seqRef.current) {
+          setData(res);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (active && seq === seqRef.current) {
+          setError(err?.message || 'Failed to load data');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+
+  return { data, loading, error, refresh };
+}
+
 export function useMedicalRecords({ type = null, page = 1, perPage = 20, search = '' } = {}) {
-  const [records, setRecords] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await patientService.getMedicalHistory({ page, perPage, type, search });
-      setRecords(result.records);
-      setTotal(result.total);
-    } catch (err) {
-      setError(err.message || 'Failed to load medical history');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, perPage, type, search]);
-
-  useEffect(() => { fetch(); }, [fetch]);
-
-  return { records, total, loading, error, refresh: fetch };
+  const { data, loading, error, refresh } = useAsyncQuery(
+    () => patientService.getMedicalHistory({ page, perPage, type, search }),
+    [page, perPage, type, search]
+  );
+  return {
+    records: data?.records ?? [],
+    total: data?.total ?? 0,
+    loading,
+    error,
+    refresh,
+  };
 }
 
-/**
- * Hook for patient prescriptions.
- */
-export function usePatientPrescriptions({ page = 1, perPage = 20 } = {}) {
-  const [prescriptions, setPrescriptions] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await patientService.getPrescriptions({ page, perPage });
-      setPrescriptions(result.prescriptions);
-      setTotal(result.total);
-    } catch (err) {
-      setError(err.message || 'Failed to load prescriptions');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, perPage]);
-
-  useEffect(() => { fetch(); }, [fetch]);
-  return { prescriptions, total, loading, error, refresh: fetch };
+export function usePatientPrescriptions({ page = 1, perPage = 20, search = '' } = {}) {
+  const { data, loading, error, refresh } = useAsyncQuery(
+    () => patientService.getPrescriptions({ page, perPage, search }),
+    [page, perPage, search]
+  );
+  return {
+    prescriptions: data?.prescriptions ?? [],
+    total: data?.total ?? 0,
+    loading,
+    error,
+    refresh,
+  };
 }
 
-/**
- * Hook for patient diagnostic reports.
- */
-export function usePatientReports({ page = 1, perPage = 20 } = {}) {
-  const [reports, setReports] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await patientService.getDiagnosticReports({ page, perPage });
-      setReports(result.reports);
-      setTotal(result.total);
-    } catch (err) {
-      setError(err.message || 'Failed to load reports');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, perPage]);
-
-  useEffect(() => { fetch(); }, [fetch]);
-  return { reports, total, loading, error, refresh: fetch };
+export function usePatientReports({ page = 1, perPage = 20, search = '' } = {}) {
+  const { data, loading, error, refresh } = useAsyncQuery(
+    () => patientService.getDiagnosticReports({ page, perPage, search }),
+    [page, perPage, search]
+  );
+  return {
+    reports: data?.reports ?? [],
+    total: data?.total ?? 0,
+    loading,
+    error,
+    refresh,
+  };
 }
 
-/**
- * Hook for patient hospital visits.
- */
-export function usePatientVisits({ page = 1, perPage = 20 } = {}) {
-  const [visits, setVisits] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await patientService.getHospitalVisits({ page, perPage });
-      setVisits(result.visits);
-      setTotal(result.total);
-    } catch (err) {
-      setError(err.message || 'Failed to load visits');
-    } finally {
-      setLoading(false);
-    }
-  }, [page, perPage]);
-
-  useEffect(() => { fetch(); }, [fetch]);
-  return { visits, total, loading, error, refresh: fetch };
+export function usePatientVisits({ page = 1, perPage = 20, search = '' } = {}) {
+  const { data, loading, error, refresh } = useAsyncQuery(
+    () => patientService.getHospitalVisits({ page, perPage, search }),
+    [page, perPage, search]
+  );
+  return {
+    visits: data?.visits ?? [],
+    total: data?.total ?? 0,
+    loading,
+    error,
+    refresh,
+  };
 }
 
-/**
- * Hook for patient providers.
- */
 export function usePatientProviders() {
-  const [providers, setProviders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await patientService.getProviders();
-      setProviders(data);
-    } catch (err) {
-      setError(err.message || 'Failed to load providers');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetch(); }, [fetch]);
-  return { providers, loading, error, refresh: fetch };
+  const { data, loading, error, refresh } = useAsyncQuery(
+    () => patientService.getProviders(),
+    []
+  );
+  return {
+    providers: data ?? [],
+    loading,
+    error,
+    refresh,
+  };
 }
 
-/**
- * Hook for patient access requests (pending relationship approvals).
- */
 export function usePatientAccessRequests() {
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await patientService.getPendingAccessRequests();
-      setRequests(data);
-    } catch (err) {
-      setError(err.message || 'Failed to load access requests');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetch(); }, [fetch]);
-  return { requests, loading, error, refresh: fetch };
+  const { data, loading, error, refresh } = useAsyncQuery(
+    () => patientService.getPendingAccessRequests(),
+    []
+  );
+  return {
+    requests: data ?? [],
+    loading,
+    error,
+    refresh,
+  };
 }
 
-/**
- * Hook for patient dashboard stats.
- */
 export function usePatientDashboardStats() {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetch = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await patientService.getDashboardStats();
-      setStats(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetch(); }, [fetch]);
-  return { stats, loading, error, refresh: fetch };
+  const { data, loading, error, refresh } = useAsyncQuery(
+    () => patientService.getDashboardStats(),
+    []
+  );
+  return {
+    stats: data,
+    loading,
+    error,
+    refresh,
+  };
 }
