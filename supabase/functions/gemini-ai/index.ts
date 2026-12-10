@@ -20,6 +20,29 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+function uint8ToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}
+
+function inferMimeType(blobType: string, path: string): string {
+  const cleanType = (blobType || '').trim().toLowerCase();
+  if (ALLOWED_MIME_TYPES.has(cleanType)) {
+    return cleanType === 'image/jpg' ? 'image/jpeg' : cleanType;
+  }
+  const lowerPath = path.toLowerCase();
+  if (lowerPath.endsWith('.pdf')) return 'application/pdf';
+  if (lowerPath.endsWith('.png')) return 'image/png';
+  if (lowerPath.endsWith('.webp')) return 'image/webp';
+  if (lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')) return 'image/jpeg';
+  return '';
+}
+
 function jsonResponse(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -125,6 +148,7 @@ serve(async (req) => {
     const input = typeof rawInput === 'string' ? rawInput.trim() : '';
 
     const rawFile = body.fileData && typeof body.fileData === 'object' ? body.fileData : null;
+    const rawStoragePath = typeof body.storagePath === 'string' ? body.storagePath.trim() : '';
     let inlinePart: { inline_data: { mime_type: string; data: string } } | null = null;
 
     if (rawFile && action !== 'explain_term') {
@@ -145,6 +169,41 @@ serve(async (req) => {
           data: cleanBase64,
         },
       };
+    } else if (rawStoragePath && action !== 'explain_term') {
+      if (rawStoragePath.includes('..') || !rawStoragePath.startsWith('patients/')) {
+        return jsonResponse({ error: 'Invalid medical document storage path' }, 400);
+      }
+
+      const userStorageClient = createClient(supabaseUrl, supabaseAnonKey, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+
+      const { data: blob, error: dlErr } = await userStorageClient.storage
+        .from('medical-records')
+        .download(rawStoragePath);
+
+      if (dlErr || !blob) {
+        console.error('[gemini-ai] Stored document download failed:', dlErr);
+        if (!input) {
+          return jsonResponse({ error: 'Unable to read stored prescription/report document' }, 403);
+        }
+      } else if (blob.size > 5 * 1024 * 1024) {
+        if (!input) {
+          return jsonResponse({ error: 'Stored document exceeds 5 MB AI limit' }, 400);
+        }
+      } else {
+        const mimeType = inferMimeType(blob.type, rawStoragePath);
+        if (mimeType) {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          inlinePart = {
+            inline_data: {
+              mime_type: mimeType,
+              data: uint8ToBase64(bytes),
+            },
+          };
+        }
+      }
     }
 
     if (!input && !inlinePart) {

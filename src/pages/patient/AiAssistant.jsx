@@ -104,6 +104,7 @@ export function PatientAiAssistant() {
   const [termResult, setTermResult] = useState(null);
   const [inputText, setInputText] = useState('');
   const [attachedFile, setAttachedFile] = useState(null);
+  const [attachedStoragePath, setAttachedStoragePath] = useState(null);
   const [explanationOutput, setExplanationOutput] = useState(null);
   const [savedPrescriptions, setSavedPrescriptions] = useState([]);
   const [savedReports, setSavedReports] = useState([]);
@@ -120,7 +121,7 @@ export function PatientAiAssistant() {
   const autoTriggeredRef = useRef(false);
   const profileId = profile?.id;
 
-  const runExplanation = useCallback(async ({ action, text, fileData = null }) => {
+  const runExplanation = useCallback(async ({ action, text, fileData = null, storagePath = null }) => {
     setLoading(true);
     setAiStatus({ source: null, model: null, disclaimer: null, isUnavailable: false, errorReason: null });
     try {
@@ -128,6 +129,7 @@ export function PatientAiAssistant() {
         action,
         text,
         fileData,
+        storagePath,
         language,
       });
       setAiStatus({
@@ -165,19 +167,23 @@ export function PatientAiAssistant() {
             autoTriggeredRef.current = true;
             const match = rxList.find((r) => r.id === rxIdParam) || await patientService.getPrescriptionById(rxIdParam).catch(() => null);
             const formatted = formatPrescriptionForAi(match);
-            if (formatted && active) {
+            const storagePath = match?.document_path || null;
+            if ((formatted || storagePath) && active) {
               setSelectedTool('prescription');
               setInputText(formatted);
-              runExplanation({ action: 'explain_prescription', text: formatted });
+              setAttachedStoragePath(storagePath);
+              runExplanation({ action: 'explain_prescription', text: formatted, storagePath });
             }
           } else if (reportIdParam) {
             autoTriggeredRef.current = true;
             const match = repList.find((r) => r.id === reportIdParam) || await patientService.getDiagnosticReportById(reportIdParam).catch(() => null);
             const formatted = formatReportForAi(match);
-            if (formatted && active) {
+            const storagePath = match?.document_path || null;
+            if ((formatted || storagePath) && active) {
               setSelectedTool('report');
               setInputText(formatted);
-              runExplanation({ action: 'explain_report', text: formatted });
+              setAttachedStoragePath(storagePath);
+              runExplanation({ action: 'explain_report', text: formatted, storagePath });
             }
           }
         }
@@ -260,6 +266,7 @@ export function PatientAiAssistant() {
 
     try {
       const base64 = await fileToBase64(file);
+      setAttachedStoragePath(null);
       setAttachedFile({
         name: file.name,
         mimeType: file.type,
@@ -272,27 +279,32 @@ export function PatientAiAssistant() {
   };
 
   const handleGenerateExplanation = async () => {
-    if (!inputText.trim() && !attachedFile) return;
+    if (!inputText.trim() && !attachedFile && !attachedStoragePath) return;
     const action = selectedTool === 'prescription' ? 'explain_prescription' : 'explain_report';
     await runExplanation({
       action,
       text: inputText.trim(),
       fileData: attachedFile ? { mimeType: attachedFile.mimeType, base64: attachedFile.base64 } : null,
+      storagePath: attachedStoragePath,
     });
   };
 
   const handlePickSavedPrescription = async (presc) => {
     const formatted = formatPrescriptionForAi(presc);
+    const storagePath = presc?.document_path || null;
     setAttachedFile(null);
+    setAttachedStoragePath(storagePath);
     setInputText(formatted);
-    await runExplanation({ action: 'explain_prescription', text: formatted });
+    await runExplanation({ action: 'explain_prescription', text: formatted, storagePath });
   };
 
   const handlePickSavedReport = async (report) => {
     const formatted = formatReportForAi(report);
+    const storagePath = report?.document_path || null;
     setAttachedFile(null);
+    setAttachedStoragePath(storagePath);
     setInputText(formatted);
-    await runExplanation({ action: 'explain_report', text: formatted });
+    await runExplanation({ action: 'explain_report', text: formatted, storagePath });
   };
 
   const activeSamples = selectedTool === 'prescription' ? samplePrescriptions : sampleReports;
@@ -422,6 +434,7 @@ export function PatientAiAssistant() {
             setSelectedTool(val);
             setExplanationOutput(null);
             setAttachedFile(null);
+            setAttachedStoragePath(null);
             setAiStatus({ source: null, model: null, disclaimer: null, isUnavailable: false, errorReason: null });
           }}
         >
@@ -565,6 +578,11 @@ export function PatientAiAssistant() {
                   >
                     <Pill size={13} color="var(--color-blue)" />
                     {rx.diagnosis || 'Prescription'} · {formatDate(rx.prescription_date)}
+                    {rx.document_path && (
+                      <Badge variant="emerald" style={{ marginLeft: 4 }}>
+                        {t('ai.scanBadge')}
+                      </Badge>
+                    )}
                   </button>
                 ))}
               </div>
@@ -588,6 +606,11 @@ export function PatientAiAssistant() {
                   >
                     <FlaskConical size={13} color="var(--color-purple)" />
                     {rep.test_name} · {formatDate(rep.report_date)}
+                    {rep.document_path && (
+                      <Badge variant="emerald" style={{ marginLeft: 4 }}>
+                        {t('ai.scanBadge')}
+                      </Badge>
+                    )}
                   </button>
                 ))}
               </div>
@@ -654,6 +677,31 @@ export function PatientAiAssistant() {
                     <X size={14} />
                   </button>
                 </div>
+              ) : attachedStoragePath ? (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 12px',
+                    borderRadius: 'var(--radius-full)',
+                    backgroundColor: 'var(--accent-subtle)',
+                    color: 'var(--accent-text)',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  <FileText size={14} />
+                  <span>{t('ai.storedScanBadge')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAttachedStoragePath(null)}
+                    aria-label={t('ai.removeFile')}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', padding: 0, display: 'flex' }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -705,7 +753,7 @@ export function PatientAiAssistant() {
               onClick={handleGenerateExplanation}
               isLoading={loading}
               loadingLabel={t('ai.analyzingBtn')}
-              disabled={!inputText.trim() && !attachedFile}
+              disabled={!inputText.trim() && !attachedFile && !attachedStoragePath}
             >
               {t('ai.generateBtn')}
             </Button>

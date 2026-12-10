@@ -360,6 +360,8 @@ export const en = {
   'ai.uploadHint': 'JPG, PNG, WEBP, or PDF up to 4 MB — Gemini AI reads scanned or handwritten prescriptions directly.',
   'ai.uploadError': 'File must be JPG, PNG, WEBP, or PDF and under 4 MB.',
   'ai.explainWithAiBtn': 'Explain with AI',
+  'ai.storedScanBadge': 'Stored vault scan linked',
+  'ai.scanBadge': 'Scan attached',
 
   // Dashboard Bento Widgets
   'widgets.rxMixTitle': 'Clinical Record Mix',

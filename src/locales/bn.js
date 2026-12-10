@@ -360,6 +360,8 @@ export const bn = {
   'ai.uploadHint': 'JPG, PNG, WEBP বা PDF (সর্বোচ্চ ৪ MB) — Gemini AI সরাসরি ছবি বা স্ক্যান পড়া ও ব্যাখ্যা করতে পারে।',
   'ai.uploadError': 'ফাইলটি অবশ্যই JPG, PNG, WEBP বা PDF এবং ৪ MB-এর কম হতে হবে।',
   'ai.explainWithAiBtn': 'AI দিয়ে ব্যাখ্যা দেখুন',
+  'ai.storedScanBadge': 'ভল্টে সংরক্ষিত স্ক্যান যুক্ত আছে',
+  'ai.scanBadge': 'স্ক্যান যুক্ত',
 
   // Dashboard Bento Widgets
   'widgets.rxMixTitle': 'ক্লিনিক্যাল রেকর্ডের বিন্যাস',

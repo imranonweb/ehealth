@@ -70,12 +70,13 @@ export const aiService = {
    * with an explicit session JWT header. Falls back to the local medical glossary only when
    * live AI is unavailable, never fabricating reassuring clinical prose.
    */
-  async explainMedicalContent({ action = 'explain_term', term, text, fileData = null, language = 'en' }) {
+  async explainMedicalContent({ action = 'explain_term', term, text, fileData = null, storagePath = null, language = 'en' }) {
     const targetInput = (action === 'explain_term' ? term : text) || '';
     const trimmedInput = targetInput.trim();
     const hasFile = Boolean(fileData?.base64 && fileData?.mimeType && action !== 'explain_term');
+    const cleanStoragePath = typeof storagePath === 'string' && action !== 'explain_term' ? storagePath.trim() : '';
 
-    if (!trimmedInput && !hasFile) {
+    if (!trimmedInput && !hasFile && !cleanStoragePath) {
       return {
         explanation: null,
         disclaimer: DISCLAIMER,
@@ -98,6 +99,7 @@ export const aiService = {
             term,
             text: trimmedInput,
             ...(hasFile ? { fileData: { mimeType: fileData.mimeType, base64: fileData.base64 } } : {}),
+            ...(cleanStoragePath ? { storagePath: cleanStoragePath } : {}),
             language,
           },
           headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
