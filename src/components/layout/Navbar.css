@@ -20,6 +20,17 @@
   }
 }
 
+@media (max-width: 640px) {
+  .navbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .navbar-profile {
+    padding: 3px;
+    gap: 0;
+  }
+}
+
 .navbar-menu-btn {
   display: none;
   background: transparent;

@@ -89,9 +89,9 @@ export function Login() {
   };
 
   return (
-    <div style={{ width: '100%', maxWidth: 460 }}>
+    <div style={{ width: '100%' }}>
       <h1 className="h2" style={{ marginBottom: 6 }}>{t('auth.welcomeBack')}</h1>
-      <p className="body-sm text-muted" style={{ marginBottom: 24 }}>{t('auth.signInSub')}</p>
+      <p className="body-sm text-muted" style={{ marginBottom: 22 }}>{t('auth.signInSub')}</p>
 
       {location.state?.verified && (
         <div style={{
@@ -189,7 +189,7 @@ export function Login() {
             <input
               className="input has-icon"
               type="email"
-              placeholder="name@ehealth.demo"
+              placeholder={t('auth.emailPlaceholder')}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -210,7 +210,7 @@ export function Login() {
             <input
               className="input has-icon"
               type={showPw ? 'text' : 'password'}
-              placeholder="Enter password"
+              placeholder={t('auth.passwordPlaceholder')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -241,9 +241,9 @@ export function Login() {
         </Button>
       </form>
 
-      <p style={{ textAlign: 'center', marginTop: 24, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-        Don't have an account?{' '}
-        <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600 }}>Create an account</Link>
+      <p style={{ textAlign: 'center', marginTop: 22, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+        {t('auth.noAccount')}{' '}
+        <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600 }}>{t('auth.createOne')}</Link>
       </p>
     </div>
   );

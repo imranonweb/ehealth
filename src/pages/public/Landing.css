@@ -264,9 +264,15 @@
   margin-bottom: 22px;
 }
 
+.doctor-filter-toolbar-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 @media (min-width: 820px) {
   .doctor-filter-toolbar-top {
-    display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
@@ -288,7 +294,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .filter-pill-btn:hover {

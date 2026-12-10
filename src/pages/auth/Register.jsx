@@ -130,7 +130,7 @@ export function Register() {
 
   if (unconfirmedEmail) {
     return (
-      <div style={{ width: '100%', maxWidth: 500 }}>
+      <div style={{ width: '100%' }}>
         <div
           className="card"
           style={{
@@ -208,7 +208,7 @@ export function Register() {
   }
 
   return (
-    <div style={{ width: '100%', maxWidth: 500 }}>
+    <div style={{ width: '100%' }}>
       <div
         style={{
           display: 'inline-flex',

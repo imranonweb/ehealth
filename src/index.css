@@ -457,23 +457,24 @@ html.dark .btn-primary:hover:not(:disabled) {
   background-color: #B91C1C;
 }
 
-/* Button Sizes */
+/* Button Sizes (preserve consistent Material You pill shape across all sizes) */
 .btn-sm {
   font-size: 0.8125rem;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
   gap: 6px;
 }
 
 .btn-md {
   font-size: 0.875rem;
-  padding: 9px 16px;
+  padding: 9px 18px;
+  border-radius: var(--radius-full);
 }
 
 .btn-lg {
   font-size: 0.9375rem;
-  padding: 12px 20px;
-  border-radius: var(--radius-lg);
+  padding: 12px 24px;
+  border-radius: var(--radius-full);
 }
 
 .btn-icon {
@@ -510,7 +511,9 @@ html.dark .btn-primary:hover:not(:disabled) {
 
 .input-icon {
   position: absolute;
-  left: 12px;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--text-muted);
   pointer-events: none;
   flex-shrink: 0;

@@ -8,19 +8,18 @@ import './AuthLayout.css';
 
 export function AuthLayout() {
   const { t } = useLanguage();
+
   return (
     <div className="auth-layout">
-      {/* Left Medical SaaS Brand Panel */}
+      {/* Left Botanical Emerald Brand Panel */}
       <div className="auth-panel">
         <div className="auth-panel-inner">
-          {/* Logo Header */}
           <div className="auth-panel-brand">
             <Link to="/" aria-label="E-Health Home" style={{ display: 'inline-flex', textDecoration: 'none' }}>
-              <BrandLogo showLockup size={40} />
+              <BrandLogo showLockup size={42} />
             </Link>
           </div>
 
-          {/* Core Value Proposition */}
           <div className="auth-panel-headline">
             <h2>
               {t('about.titleTop')}<br />
@@ -29,15 +28,14 @@ export function AuthLayout() {
             <p>{t('about.lead')}</p>
           </div>
 
-          {/* Healthcare Platform Safeguards */}
           <div className="auth-highlights">
             <div className="auth-highlight-item">
               <div className="auth-highlight-icon">
                 <ShieldCheck size={18} />
               </div>
               <div>
-                <div className="auth-highlight-title">Strict Role Isolation (RLS)</div>
-                <div className="auth-highlight-sub">Providers only access authorized patient charts via active relationships.</div>
+                <div className="auth-highlight-title">{t('auth.panelS1Title')}</div>
+                <div className="auth-highlight-sub">{t('auth.panelS1Sub')}</div>
               </div>
             </div>
 
@@ -46,8 +44,8 @@ export function AuthLayout() {
                 <HeartPulse size={18} />
               </div>
               <div>
-                <div className="auth-highlight-title">Unified Medical Timeline</div>
-                <div className="auth-highlight-sub">Prescriptions, diagnostic findings, and hospitalizations in a single record.</div>
+                <div className="auth-highlight-title">{t('auth.panelS2Title')}</div>
+                <div className="auth-highlight-sub">{t('auth.panelS2Sub')}</div>
               </div>
             </div>
 
@@ -56,24 +54,31 @@ export function AuthLayout() {
                 <Lock size={18} />
               </div>
               <div>
-                <div className="auth-highlight-title">Encrypted Storage Architecture</div>
-                <div className="auth-highlight-sub">Private bucket objects accessible strictly via short-lived signed URLs.</div>
+                <div className="auth-highlight-title">{t('auth.panelS3Title')}</div>
+                <div className="auth-highlight-sub">{t('auth.panelS3Sub')}</div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Right Form Panel */}
+      {/* Right Centered Auth Card Area */}
       <div className="auth-right">
-        {/* Top Header Theme & Language Toggles */}
-        <div className="auth-top-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <LanguageSwitcher size="sm" />
-          <ThemeSwitcher size="sm" />
+        <div className="auth-right-topbar">
+          <Link to="/" className="auth-mobile-brand" aria-label="E-Health Home">
+            <BrandLogo showLockup size={32} />
+          </Link>
+
+          <div className="auth-top-actions">
+            <LanguageSwitcher size="sm" />
+            <ThemeSwitcher size="sm" />
+          </div>
         </div>
 
-        <div className="auth-form-wrap">
-          <Outlet />
+        <div className="auth-form-center">
+          <div className="auth-form-card">
+            <Outlet />
+          </div>
         </div>
       </div>
     </div>
