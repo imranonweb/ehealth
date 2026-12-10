@@ -41,6 +41,29 @@ function findGlossaryMatch(input) {
   return matchedKey ? fallbackDictionary[matchedKey] : null;
 }
 
+async function extractInvokeError(error, data) {
+  if (data?.error) return data.error;
+
+  const ctx = error?.context;
+  if (ctx && typeof ctx.clone === 'function') {
+    const status = ctx.status;
+    try {
+      const payload = await ctx.clone().json();
+      const detail = payload?.error || payload?.message || payload?.msg;
+      if (detail) return status ? `${status}: ${detail}` : detail;
+    } catch {
+      try {
+        const text = await ctx.text();
+        if (text) return status ? `${status}: ${text.slice(0, 140)}` : text.slice(0, 140);
+      } catch {
+        // Ignore body read failures and fall back to error.message
+      }
+    }
+  }
+
+  return error?.message || 'Edge Function unavailable';
+}
+
 export const aiService = {
   /**
    * Request a safe educational explanation via the live Supabase `gemini-ai` Edge Function
@@ -84,7 +107,7 @@ export const aiService = {
           };
         }
 
-        errorReason = error?.message || data?.error || 'Edge Function unavailable';
+        errorReason = await extractInvokeError(error, data);
       } catch (err) {
         errorReason = err?.message || 'Unable to reach live AI service';
         console.warn('[aiService] Live AI edge function unavailable, checking local glossary:', err);

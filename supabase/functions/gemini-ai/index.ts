@@ -136,6 +136,7 @@ serve(async (req) => {
 
     let lastStatus = 502;
     let lastErrorText = '';
+    let lastGeminiMessage = '';
 
     for (const model of GEMINI_MODELS) {
       const geminiRes = await fetch(
@@ -153,6 +154,12 @@ serve(async (req) => {
       if (!geminiRes.ok) {
         lastStatus = geminiRes.status;
         lastErrorText = await geminiRes.text().catch(() => '');
+        try {
+          const parsedErr = JSON.parse(lastErrorText);
+          lastGeminiMessage = parsedErr?.error?.message || '';
+        } catch {
+          lastGeminiMessage = '';
+        }
         console.error(`[gemini-ai] ${model} failed:`, lastStatus, lastErrorText);
         if (lastStatus === 404 || lastStatus === 429 || lastStatus === 503) {
           continue;
@@ -175,7 +182,11 @@ serve(async (req) => {
     }
 
     return jsonResponse(
-      { error: `Upstream Gemini API error (${lastStatus})` },
+      {
+        error: lastGeminiMessage
+          ? `Upstream Gemini API error (${lastStatus}): ${lastGeminiMessage}`
+          : `Upstream Gemini API error (${lastStatus})`,
+      },
       502
     );
   } catch (err) {

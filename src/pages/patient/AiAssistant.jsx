@@ -216,7 +216,7 @@ export function PatientAiAssistant() {
           onValueChange={(val) => {
             setSelectedTool(val);
             setExplanationOutput(null);
-            setAiStatus({ source: null, isUnavailable: false });
+            setAiStatus({ source: null, isUnavailable: false, errorReason: null });
           }}
         >
           <TabsList>
@@ -244,19 +244,19 @@ export function PatientAiAssistant() {
           </p>
 
           <form onSubmit={handleSearchCustomTerm} style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-            <div style={{ position: 'relative', flex: 1 }}>
+            <div className="input-icon-wrap" style={{ flex: 1 }}>
               <Search size={16} className="input-icon" />
               <input
                 type="text"
-                className="input has-icon"
+                className="input"
                 placeholder="Type a medical term (e.g. Hypertension, Lipid Profile, TSH, PRN)..."
                 value={queryTerm}
                 onChange={(e) => setQueryTerm(e.target.value)}
                 style={{ width: '100%' }}
               />
             </div>
-            <Button type="submit" variant="primary" size="md" isLoading={loading} loadingLabel="Analyzing…">
-              Explain Term
+            <Button type="submit" variant="primary" size="md" isLoading={loading} loadingLabel={t('ai.analyzingBtn')}>
+              {t('ai.termLookupBtn')}
             </Button>
           </form>
 

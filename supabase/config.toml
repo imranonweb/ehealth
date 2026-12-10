@@ -29,4 +29,6 @@ jwt_expiry = 3600
 enable_signup = true
 
 [functions.gemini-ai]
-verify_jwt = true
+# Disabled at the gateway because index.ts verifies the caller via supabase.auth.getUser(token),
+# which supports both HS256 and ES256 (sb_publishable_*) session tokens cleanly.
+verify_jwt = false
