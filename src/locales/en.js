@@ -1,4 +1,7 @@
 export const en = {
+  // Brand
+  'brand.lockup': "Connecting Nation's Health",
+
   // Public Navigation & Auth CTAs
   'nav.home': 'Home',
   'nav.doctors': 'Find Doctors',

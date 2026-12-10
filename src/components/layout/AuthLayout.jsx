@@ -3,9 +3,11 @@ import { ShieldCheck, HeartPulse, Lock } from 'lucide-react';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
 import { LanguageSwitcher } from '../ui/LanguageSwitcher';
 import { BrandLogo } from '../common/BrandLogo';
+import { useLanguage } from '../../contexts/LanguageContext';
 import './AuthLayout.css';
 
 export function AuthLayout() {
+  const { t } = useLanguage();
   return (
     <div className="auth-layout">
       {/* Left Medical SaaS Brand Panel */}
@@ -21,13 +23,10 @@ export function AuthLayout() {
           {/* Core Value Proposition */}
           <div className="auth-panel-headline">
             <h2>
-              One Patient.<br />
-              One Medical History.<br />
-              One Trusted Record.
+              {t('about.titleTop')}<br />
+              {t('about.titleHighlight')}
             </h2>
-            <p>
-              A unified digital healthcare infrastructure connecting patients, doctors, diagnostic centers, and hospitals under strict privacy governance.
-            </p>
+            <p>{t('about.lead')}</p>
           </div>
 
           {/* Healthcare Platform Safeguards */}

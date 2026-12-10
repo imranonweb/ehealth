@@ -1,4 +1,7 @@
 export const bn = {
+  // Brand
+  'brand.lockup': 'জাতীয় স্বাস্থ্যসেবার সংযোগ',
+
   // Public Navigation & Auth CTAs
   'nav.home': 'হোম',
   'nav.doctors': 'ডাক্তার খুঁজুন',

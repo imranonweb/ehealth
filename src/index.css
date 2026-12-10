@@ -362,7 +362,7 @@ h1, h2, h3, h4, h5, h6 {
   text-decoration: none;
   user-select: none;
   white-space: nowrap;
-  transition: all var(--transition-fast);
+  transition: transform var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
   min-height: 44px;
 }
 
@@ -1668,28 +1668,30 @@ html[lang="bn"] .label {
   transform: scale(1.04);
 }
 
-/* ── Brand Logo Light/Dark Contrast Pill ─────────────────────────────────── */
-.brand-logo-badge {
+/* ── Universal Adaptive Brand Logo ───────────────────────────────────────── */
+.brand-logo-root {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 5px 14px;
-  border-radius: var(--radius-full);
-  background: linear-gradient(135deg, #047857 0%, #0D9488 100%);
-  box-shadow: 0 4px 14px rgba(4, 120, 87, 0.25);
+  gap: 10px;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.brand-logo-mark {
+  flex-shrink: 0;
+  border-radius: 14px;
+  box-shadow: 0 6px 16px -4px rgba(5, 150, 105, 0.28);
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.brand-logo-badge:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(4, 120, 87, 0.34);
+.brand-logo-root:hover .brand-logo-mark {
+  transform: scale(1.04);
+  box-shadow: 0 10px 22px -6px rgba(5, 150, 105, 0.36);
 }
 
-[data-theme="dark"] .brand-logo-badge,
-html.dark .brand-logo-badge {
-  background: rgba(52, 211, 153, 0.14);
-  border: 1px solid rgba(52, 211, 153, 0.28);
-  box-shadow: none;
+[data-theme="dark"] .brand-logo-mark,
+html.dark .brand-logo-mark {
+  box-shadow: 0 6px 18px -4px rgba(52, 211, 153, 0.24);
 }
 
 /* ── Shadcn UI Component Primitives ──────────────────────────────────────── */
@@ -1798,7 +1800,7 @@ html.dark .brand-logo-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: all var(--transition-fast);
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .shadcn-tabs-trigger:hover {
