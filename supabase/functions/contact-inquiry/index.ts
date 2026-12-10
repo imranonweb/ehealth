@@ -64,15 +64,27 @@ serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: inquiry, error: fetchError } = await adminClient
+    let hasNotificationColumns = true;
+    let { data: inquiry, error: fetchError } = await adminClient
       .from('contact_inquiries')
       .select('id, name, email, subject, message, created_at, notified_at')
       .eq('id', inquiryId)
       .maybeSingle();
 
+    if (fetchError && (fetchError.code === '42703' || fetchError.code === 'PGRST204' || fetchError.message?.includes('notified_at'))) {
+      hasNotificationColumns = false;
+      const fallbackRes = await adminClient
+        .from('contact_inquiries')
+        .select('id, name, email, subject, message, created_at')
+        .eq('id', inquiryId)
+        .maybeSingle();
+      inquiry = fallbackRes.data ? { ...fallbackRes.data, notified_at: null } : null;
+      fetchError = fallbackRes.error;
+    }
+
     if (fetchError) {
       console.error('[contact-inquiry] DB lookup failed:', fetchError);
-      return jsonResponse({ error: 'Unable to verify inquiry record' }, 500);
+      return jsonResponse({ error: `Unable to verify inquiry record: ${fetchError.message}` }, 500);
     }
 
     if (!inquiry) {
@@ -89,10 +101,12 @@ serve(async (req) => {
       Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'E-Health Inquiries <onboarding@resend.dev>';
 
     if (!resendApiKey || !notifyTo) {
-      await adminClient
-        .from('contact_inquiries')
-        .update({ notification_error: 'RESEND_API_KEY or CONTACT_NOTIFY_EMAIL is not configured in Supabase Secrets' })
-        .eq('id', inquiryId);
+      if (hasNotificationColumns) {
+        await adminClient
+          .from('contact_inquiries')
+          .update({ notification_error: 'RESEND_API_KEY or CONTACT_NOTIFY_EMAIL is not configured in Supabase Secrets' })
+          .eq('id', inquiryId);
+      }
       return jsonResponse(
         { error: 'Email notification secrets are not configured', notified: false },
         503
@@ -159,10 +173,12 @@ serve(async (req) => {
         resendMsg = '';
       }
       console.error('[contact-inquiry] Resend API failed:', resendRes.status, errBody);
-      await adminClient
-        .from('contact_inquiries')
-        .update({ notification_error: `Resend API (${resendRes.status}): ${errBody.slice(0, 240)}` })
-        .eq('id', inquiryId);
+      if (hasNotificationColumns) {
+        await adminClient
+          .from('contact_inquiries')
+          .update({ notification_error: `Resend API (${resendRes.status}): ${errBody.slice(0, 240)}` })
+          .eq('id', inquiryId);
+      }
       return jsonResponse(
         {
           error: resendMsg
@@ -175,10 +191,12 @@ serve(async (req) => {
     }
 
     const resendData = await resendRes.json().catch(() => ({}));
-    await adminClient
-      .from('contact_inquiries')
-      .update({ notified_at: new Date().toISOString(), notification_error: null })
-      .eq('id', inquiryId);
+    if (hasNotificationColumns) {
+      await adminClient
+        .from('contact_inquiries')
+        .update({ notified_at: new Date().toISOString(), notification_error: null })
+        .eq('id', inquiryId);
+    }
 
     return jsonResponse({
       ok: true,
