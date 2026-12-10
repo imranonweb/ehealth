@@ -10,6 +10,21 @@ import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/shadcn/Badge';
 import { useLanguage } from '../../contexts/LanguageContext';
 
+function createInquiryId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return undefined;
+}
+
 export function Contact() {
   const { user, profile } = useAuth();
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
@@ -64,16 +79,39 @@ export function Contact() {
 
     setLoading(true);
     try {
-      const { error } = await supabase.from('contact_inquiries').insert([{
+      const inquiryId = createInquiryId();
+      const row = {
+        ...(inquiryId ? { id: inquiryId } : {}),
         name: trimmedName,
         email: trimmedEmail,
         subject: trimmedSubject,
         message: trimmedMessage,
-      }]);
+      };
 
+      const { error } = await supabase.from('contact_inquiries').insert([row]);
       if (error) throw error;
 
-      setSubmittedData({ name: trimmedName, email: trimmedEmail, subject: trimmedSubject });
+      let emailNotified = false;
+      if (inquiryId) {
+        try {
+          const { data: fnData, error: fnError } = await supabase.functions.invoke('contact-inquiry', {
+            body: { inquiryId },
+          });
+          if (!fnError && fnData?.notified) {
+            emailNotified = true;
+          }
+        } catch (notifyErr) {
+          // Non-blocking: inquiry is already persisted safely in Supabase
+          console.warn('Inquiry notification dispatch skipped:', notifyErr);
+        }
+      }
+
+      setSubmittedData({
+        name: trimmedName,
+        email: trimmedEmail,
+        subject: trimmedSubject,
+        emailNotified,
+      });
       success(t('contact.toastSuccess'));
     } catch (err) {
       console.error('Contact inquiry failed:', err);
@@ -220,8 +258,8 @@ export function Contact() {
                   <div style={{
                     display: 'inline-flex',
                     flexDirection: 'column',
-                    gap: 4,
-                    padding: '10px 16px',
+                    gap: 6,
+                    padding: '12px 18px',
                     borderRadius: 'var(--radius-lg)',
                     backgroundColor: 'var(--md-surface-container-low)',
                     border: '1px solid var(--border-default)',
@@ -231,6 +269,11 @@ export function Contact() {
                   }}>
                     <strong>{submittedData.subject}</strong>
                     <span>{submittedData.name} · {submittedData.email}</span>
+                    <div>
+                      <Badge variant={submittedData.emailNotified ? 'emerald' : 'sky'}>
+                        {submittedData.emailNotified ? t('contact.emailSentBadge') : t('contact.savedQueueBadge')}
+                      </Badge>
+                    </div>
                   </div>
                   <div>
                     <button
