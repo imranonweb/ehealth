@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck, Database, Lock } from 'lucide-react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PublicFooter } from '../../components/layout/PublicFooter';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 /* ─── team data ──────────────────────────────────────────────────────────── */
 const team = [
@@ -124,6 +125,7 @@ function TeamCard({ member }) {
 
 /* ─── page ───────────────────────────────────────────────────────────────── */
 export function AboutUs() {
+  const { t } = useLanguage();
   return (
     <div style={{
       minHeight: '100dvh',
@@ -144,14 +146,14 @@ export function AboutUs() {
           backgroundColor: 'var(--bg-surface)',
         }}>
           <div className="container" style={{ textAlign: 'center', maxWidth: 840 }}>
-            <span className="label" style={{ color: 'var(--accent)' }}>Our Mission</span>
+            <span className="label" style={{ color: 'var(--accent)' }}>{t('about.eyebrow')}</span>
             <h1 className="h1" style={{
               margin: '14px 0 20px',
               fontSize: 'clamp(1.75rem, 4vw, 2.75rem)',
               letterSpacing: '-0.035em',
             }}>
-              One Patient. One Record.<br />
-              <span style={{ color: 'var(--accent)' }}>Trusted Everywhere.</span>
+              {t('about.titleTop')}<br />
+              <span style={{ color: 'var(--accent)' }}>{t('about.titleHighlight')}</span>
             </h1>
             <p className="body-lg" style={{
               color: 'var(--text-secondary)',
@@ -159,10 +161,7 @@ export function AboutUs() {
               maxWidth: 680,
               lineHeight: 1.7,
             }}>
-              E-Health was built on a vital premise: a patient's medical history should travel with them
-              seamlessly. By centralising prescriptions, diagnostic reports, and hospital records under a
-              single, secure architecture, we empower clinicians to make fully informed decisions and give
-              patients true ownership of their health data.
+              {t('about.lead')}
             </p>
           </div>
         </section>
@@ -234,12 +233,12 @@ export function AboutUs() {
 
             {/* Section heading */}
             <div style={{ textAlign: 'center', marginBottom: 'clamp(32px, 5vw, 52px)' }}>
-              <span className="label" style={{ color: 'var(--accent)' }}>Leadership &amp; Builders</span>
+              <span className="label" style={{ color: 'var(--accent)' }}>{t('about.teamEyebrow')}</span>
               <h2 className="h2" style={{
                 fontSize: 'clamp(1.5rem, 3.5vw, 2rem)',
                 margin: '10px 0 12px',
               }}>
-                The Engineering Team
+                {t('about.teamTitle')}
               </h2>
               <p className="body" style={{ color: 'var(--text-secondary)', maxWidth: 520, margin: '0 auto' }}>
                 The core developers and designers building the E-Health platform.

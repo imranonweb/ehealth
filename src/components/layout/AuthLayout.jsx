@@ -1,6 +1,7 @@
 import { Outlet, Link } from 'react-router-dom';
 import { ShieldCheck, HeartPulse, Lock } from 'lucide-react';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
+import { LanguageSwitcher } from '../ui/LanguageSwitcher';
 import { BrandLogo } from '../common/BrandLogo';
 import './AuthLayout.css';
 
@@ -66,8 +67,9 @@ export function AuthLayout() {
 
       {/* Right Form Panel */}
       <div className="auth-right">
-        {/* Top Header Theme Toggle */}
-        <div className="auth-top-actions">
+        {/* Top Header Theme & Language Toggles */}
+        <div className="auth-top-actions" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <LanguageSwitcher size="sm" />
           <ThemeSwitcher size="sm" />
         </div>
 

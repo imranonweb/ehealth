@@ -6,12 +6,14 @@ import { validateRequired, validateEmail } from '../../lib/validators';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PublicFooter } from '../../components/layout/PublicFooter';
 import { Button } from '../../components/ui/Button';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function Contact() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -53,11 +55,9 @@ export function Contact() {
 
       <main className="container" style={{ padding: 'clamp(40px, 6vw, 80px) var(--sp-6)', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <div style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto 48px' }}>
-          <span className="label">Project &amp; Institutional Inquiries</span>
-          <h1 className="h1" style={{ margin: '8px 0 12px' }}>Contact the E-Health Team</h1>
-          <p className="page-sub">
-            Have questions about provider onboarding, technical architecture, or academic evaluation? Submit an inquiry below.
-          </p>
+          <span className="label">{t('contact.eyebrow')}</span>
+          <h1 className="h1" style={{ margin: '8px 0 12px' }}>{t('contact.title')}</h1>
+          <p className="page-sub">{t('contact.lead')}</p>
         </div>
 
         <div className="grid-2" style={{ gap: 'var(--sp-8)', width: '100%', maxWidth: 960, alignItems: 'start' }}>
@@ -124,7 +124,7 @@ export function Contact() {
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                 <div className="form-row">
                   <div className="field">
-                    <label htmlFor="contact-name" className="field-label">Your Name</label>
+                    <label htmlFor="contact-name" className="field-label">{t('contact.nameLabel')}</label>
                     <input
                       id="contact-name"
                       className="input"
@@ -136,7 +136,7 @@ export function Contact() {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="contact-email" className="field-label">Email Address</label>
+                    <label htmlFor="contact-email" className="field-label">{t('contact.emailLabel')}</label>
                     <input
                       id="contact-email"
                       className="input"
@@ -150,7 +150,7 @@ export function Contact() {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="contact-subject" className="field-label">Subject</label>
+                  <label htmlFor="contact-subject" className="field-label">{t('contact.subjectLabel')}</label>
                   <input
                     id="contact-subject"
                     className="input"
@@ -163,7 +163,7 @@ export function Contact() {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="contact-message" className="field-label">Message</label>
+                  <label htmlFor="contact-message" className="field-label">{t('contact.messageLabel')}</label>
                   <textarea
                     id="contact-message"
                     className="textarea"
@@ -183,7 +183,7 @@ export function Contact() {
                   loadingLabel="Submitting Inquiry…"
                   style={{ marginTop: 8, alignSelf: 'flex-start' }}
                 >
-                  <Send size={16} /> Submit Inquiry
+                  <Send size={16} /> {t('contact.submitBtn')}
                 </Button>
               </form>
             )}

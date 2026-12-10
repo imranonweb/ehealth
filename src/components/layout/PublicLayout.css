@@ -186,18 +186,17 @@ html.dark .public-header.scrolled {
 .footer-credit-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 2px 10px 2px 2px;
+  justify-content: center;
+  padding: 2px;
   border-radius: var(--radius-full);
   color: var(--text-primary);
-  font-weight: 600;
   text-decoration: none;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  transition: transform var(--transition-fast), background-color var(--transition-fast);
 }
 
 .footer-credit-link:hover {
   background-color: var(--bg-surface-muted);
-  color: var(--accent);
+  transform: scale(1.08);
 }
 
 .footer-credit-link:focus-visible {
@@ -206,11 +205,11 @@ html.dark .public-header.scrolled {
 }
 
 .footer-credit-avatar {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: var(--radius-full);
   object-fit: cover;
-  border: 1px solid var(--border-default);
+  border: 2px solid var(--border-default);
   background-color: var(--bg-surface-muted);
   display: block;
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, MailCheck, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { canAccessRoute, getDefaultRoute } from '../../lib/permissions';
 import { Button } from '../../components/ui/Button';
 
@@ -18,6 +19,7 @@ export function Login() {
 
   const { signIn, resendConfirmation } = useAuth();
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -82,8 +84,8 @@ export function Login() {
 
   return (
     <div style={{ width: '100%', maxWidth: 460 }}>
-      <h1 className="h2" style={{ marginBottom: 6 }}>Welcome back</h1>
-      <p className="body-sm text-muted" style={{ marginBottom: 24 }}>Sign in to access your secure medical portal</p>
+      <h1 className="h2" style={{ marginBottom: 6 }}>{t('auth.welcomeBack')}</h1>
+      <p className="body-sm text-muted" style={{ marginBottom: 24 }}>{t('auth.signInSub')}</p>
 
       {location.state?.verified && (
         <div style={{
@@ -147,7 +149,7 @@ export function Login() {
       {/* Form */}
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div className="field">
-          <label className="field-label">Email address</label>
+          <label className="field-label">{t('auth.emailLabel')}</label>
           <div className="input-wrap">
             <Mail size={16} className="input-icon" />
             <input
@@ -164,9 +166,9 @@ export function Login() {
 
         <div className="field">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <label className="field-label">Password</label>
+            <label className="field-label">{t('auth.passwordLabel')}</label>
             <Link to="/forgot-password" style={{ fontSize: '0.8125rem', color: 'var(--accent)', fontWeight: 500 }}>
-              Forgot password?
+              {t('auth.forgotPw')}
             </Link>
           </div>
           <div className="input-wrap">
@@ -201,7 +203,7 @@ export function Login() {
           loadingLabel="Signing In…"
           style={{ marginTop: 8 }}
         >
-          Sign In <ArrowRight size={16} />
+          {t('auth.signInBtn')} <ArrowRight size={16} />
         </Button>
       </form>
 

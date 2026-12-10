@@ -19,13 +19,14 @@ export function PublicFooter() {
           rel="noopener noreferrer"
           className="footer-credit-link"
           aria-label={`GitHub profile of ${GITHUB_USERNAME}`}
+          title={`${GITHUB_USERNAME} on GitHub`}
         >
           <img
             src={GITHUB_AVATAR_URL}
-            alt=""
+            alt={GITHUB_USERNAME}
             className="footer-credit-avatar"
-            width="28"
-            height="28"
+            width="30"
+            height="30"
             loading="lazy"
             onError={(e) => {
               if (e.currentTarget.src !== GITHUB_AVATAR_FALLBACK) {
@@ -33,7 +34,6 @@ export function PublicFooter() {
               }
             }}
           />
-          <span>{GITHUB_USERNAME}</span>
         </a>
       </p>
     </footer>

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Search, Calendar, Video, PhoneCall, Sparkles, HeartPulse,
   ShieldCheck, Star, MapPin, Clock, ArrowRight, ChevronLeft,
-  ChevronRight, ChevronDown, Pill, FlaskConical, Building2, Stethoscope
+  ChevronRight, Pill, FlaskConical, Building2, Stethoscope
 } from 'lucide-react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PublicFooter } from '../../components/layout/PublicFooter';
@@ -11,120 +11,26 @@ import { TelemedicineHeroIllustration } from '../../components/illustrations/Tel
 import { AppointmentBookingModal } from '../../components/appointments/AppointmentBookingModal';
 import { SlidingCarousel } from '../../components/ui/SlidingCarousel';
 import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from '../../components/ui/shadcn/Accordion';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/shadcn/Tabs';
+import { Badge } from '../../components/ui/shadcn/Badge';
+import { useLanguage } from '../../contexts/LanguageContext';
+import {
   CURATED_DOCTORS,
   DOCTOR_SPECIALTIES,
   appointmentService,
 } from '../../services/appointmentService';
 import './Landing.css';
 
-const HEALTH_TIPS = [
-  {
-    tag: 'Blood Pressure Care',
-    title: 'Rest 5 minutes before checking blood pressure',
-    tip: 'Sit upright with feet flat on the floor and arm supported at heart level so morning and evening readings stay consistent.',
-  },
-  {
-    tag: 'Medication Safety',
-    title: 'Keep a unified prescription timeline',
-    tip: 'Share your Health ID across clinics so every doctor can inspect ongoing medicines and avoid duplicate prescriptions.',
-  },
-  {
-    tag: 'Preventive Diagnostics',
-    title: 'Compare lab trends over time, not single values',
-    tip: 'Tracking fasting glucose and HbA1c quarterly alongside weight gives physicians clearer metabolic context.',
-  },
-];
-
-const TESTIMONIALS = [
-  {
-    quote:
-      'Having all my father’s cardiology prescriptions, diagnostic PDFs, and discharge summaries in one timeline saved us hours during hospital emergencies.',
-    author: 'Nafisa Karim',
-    role: 'Patient Caregiver · Dhaka',
-  },
-  {
-    quote:
-      'Booking a follow-up video consultation and reviewing past blood test trends side-by-side without carrying paper folders makes care calmer and faster.',
-    author: 'Tariqul Islam',
-    role: 'Patient Portal Member',
-  },
-  {
-    quote:
-      'Consent-first patient search ensures clinical staff only access longitudinal histories after explicit patient approval.',
-    author: 'Dr. Farhana Rahman',
-    role: 'Cardiology Specialist',
-  },
-];
-
-const FAQS = [
-  {
-    q: 'How do I book an online or telemedicine appointment?',
-    a: 'Use the Quick Appointment card or pick a specialist below to choose a date, time slot, and Telemedicine Video or In-Person visit mode.',
-  },
-  {
-    q: 'Who can view my medical records and lab reports?',
-    a: 'Your records are protected by PostgreSQL Row-Level Security (RLS). Healthcare providers can only view your full history after you approve their consent request.',
-  },
-  {
-    q: 'Does the AI Health Assistant give diagnoses?',
-    a: 'No. It provides plain-language educational explanations of medical terms, dosing schedules, and lab metrics in English or Bangla, while advising physician verification.',
-  },
-  {
-    q: 'How does the Universal Patient Health ID work?',
-    a: 'Every registered or walk-in patient receives a unique Health ID (such as P-9824F1A2) so clinics, hospitals, and labs sync care into one continuous timeline.',
-  },
-];
-
-const SERVICES_BENTO = [
-  {
-    title: 'Telemedicine Video Care',
-    desc: 'Pre-call camera check and direct consultation room links for remote follow-ups from anywhere.',
-    icon: Video,
-    bg: 'var(--color-teal-bg)',
-    color: 'var(--color-teal)',
-  },
-  {
-    title: 'Digital Prescriptions',
-    desc: 'Structured medication rows, dosage schedules, and attached prescription scans preserved safely.',
-    icon: Pill,
-    bg: 'var(--color-blue-bg)',
-    color: 'var(--color-blue)',
-  },
-  {
-    title: 'Diagnostic Lab Reports',
-    desc: 'Structured lab parameters paired with encrypted PDF report downloads from diagnostic centers.',
-    icon: FlaskConical,
-    bg: 'var(--color-purple-bg)',
-    color: 'var(--color-purple)',
-  },
-  {
-    title: 'Hospital Admissions & Discharge',
-    desc: 'Track admission wards, attending physicians, discharge dates, and follow-up treatment plans.',
-    icon: Building2,
-    bg: 'var(--color-success-bg)',
-    color: 'var(--color-success)',
-  },
-  {
-    title: 'AI Clinical Translator',
-    desc: 'Plain-language English and Bangla summaries for unfamiliar clinical terminology and prescriptions.',
-    icon: Sparkles,
-    bg: 'var(--accent-subtle)',
-    color: 'var(--accent)',
-  },
-  {
-    title: 'Patient Consent & Vitals',
-    desc: 'Daily blood pressure, heart rate, glucose, and weight logs alongside granular provider access control.',
-    icon: HeartPulse,
-    bg: 'var(--color-warning-bg)',
-    color: 'var(--color-warning)',
-  },
-];
-
 export function Landing() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [heroQuery, setHeroQuery] = useState('');
 
-  // Quick booking widget state
   const [quickSpecialty, setQuickSpecialty] = useState('Cardiology');
   const [quickMode, setQuickMode] = useState('telemedicine');
   const [quickDate, setQuickDate] = useState(() => {
@@ -133,7 +39,6 @@ export function Landing() {
     return d.toISOString().split('T')[0];
   });
 
-  // Booking modal state
   const [bookingModal, setBookingModal] = useState({
     isOpen: false,
     doctor: null,
@@ -142,15 +47,39 @@ export function Landing() {
     date: '',
   });
 
-  // Doctor spotlight filter state
   const [docSearch, setDocSearch] = useState('');
   const [docSpecialty, setDocSpecialty] = useState('All');
   const [docMode, setDocMode] = useState('all');
   const [doctors, setDoctors] = useState(CURATED_DOCTORS);
-
-  // Interactive tips & FAQ accordion
   const [tipIndex, setTipIndex] = useState(0);
-  const [openFaq, setOpenFaq] = useState(0);
+
+  const healthTips = [
+    { tag: t('landing.tip1Tag'), title: t('landing.tip1Title'), tip: t('landing.tip1Body') },
+    { tag: t('landing.tip2Tag'), title: t('landing.tip2Title'), tip: t('landing.tip2Body') },
+    { tag: t('landing.tip3Tag'), title: t('landing.tip3Title'), tip: t('landing.tip3Body') },
+  ];
+
+  const servicesList = [
+    { title: t('services.s1Title'), desc: t('services.s1Desc'), icon: Video, bg: 'var(--color-teal-bg)', color: 'var(--color-teal)' },
+    { title: t('services.s2Title'), desc: t('services.s2Desc'), icon: Pill, bg: 'var(--color-blue-bg)', color: 'var(--color-blue)' },
+    { title: t('services.s3Title'), desc: t('services.s3Desc'), icon: FlaskConical, bg: 'var(--color-purple-bg)', color: 'var(--color-purple)' },
+    { title: t('services.s4Title'), desc: t('services.s4Desc'), icon: Building2, bg: 'var(--color-success-bg)', color: 'var(--color-success)' },
+    { title: t('services.s5Title'), desc: t('services.s5Desc'), icon: Sparkles, bg: 'var(--accent-subtle)', color: 'var(--accent)' },
+    { title: t('services.s6Title'), desc: t('services.s6Desc'), icon: HeartPulse, bg: 'var(--color-warning-bg)', color: 'var(--color-warning)' },
+  ];
+
+  const testimonialsList = [
+    { quote: t('testimonials.t1Quote'), author: t('testimonials.t1Author'), role: t('testimonials.t1Role') },
+    { quote: t('testimonials.t2Quote'), author: t('testimonials.t2Author'), role: t('testimonials.t2Role') },
+    { quote: t('testimonials.t3Quote'), author: t('testimonials.t3Author'), role: t('testimonials.t3Role') },
+  ];
+
+  const faqsList = [
+    { id: 'faq-1', q: t('faq.q1'), a: t('faq.a1') },
+    { id: 'faq-2', q: t('faq.q2'), a: t('faq.a2') },
+    { id: 'faq-3', q: t('faq.q3'), a: t('faq.a3') },
+    { id: 'faq-4', q: t('faq.q4'), a: t('faq.a4') },
+  ];
 
   useEffect(() => {
     let active = true;
@@ -194,7 +123,7 @@ export function Landing() {
     });
   };
 
-  const currentTip = HEALTH_TIPS[tipIndex];
+  const currentTip = healthTips[tipIndex];
 
   return (
     <div className="landing-page">
@@ -211,28 +140,26 @@ export function Landing() {
                   <div>
                     <div className="hero-pill">
                       <ShieldCheck size={14} />
-                      <span>Consent-First Healthcare Platform</span>
+                      <span>{t('landing.heroPill')}</span>
                     </div>
                     <h1 className="hero-headline">
-                      Trusted Care, <span>Connected</span> Around Every Patient.
+                      {t('landing.heroTitleStart')} <span>{t('landing.heroTitleHighlight')}</span> {t('landing.heroTitleEnd')}
                     </h1>
-                    <p className="hero-copy">
-                      Search verified specialists, schedule telemedicine or clinic visits, track daily vitals, and keep every prescription and lab report in one calm, patient-owned vault.
-                    </p>
+                    <p className="hero-copy">{t('landing.heroCopy')}</p>
 
                     <form className="hero-search-bar" onSubmit={handleHeroSearch} role="search">
                       <div className="hero-search-input-wrap">
                         <Search size={18} color="var(--text-muted)" aria-hidden="true" />
                         <input
                           type="search"
-                          placeholder="Search doctor, specialty, or hospital..."
-                          aria-label="Search doctor, specialty, or hospital"
+                          placeholder={t('landing.searchPlaceholder')}
+                          aria-label={t('landing.searchPlaceholder')}
                           value={heroQuery}
                           onChange={(e) => setHeroQuery(e.target.value)}
                         />
                       </div>
                       <button type="submit" className="btn btn-primary btn-md">
-                        Find Doctors
+                        {t('landing.findDoctorsBtn')}
                       </button>
                     </form>
                   </div>
@@ -244,13 +171,13 @@ export function Landing() {
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                   <Link to="/register" className="btn btn-primary btn-md">
-                    Open Patient Vault <ArrowRight size={15} />
+                    {t('landing.openVaultBtn')} <ArrowRight size={15} />
                   </Link>
                   <Link to="/doctors" className="btn btn-secondary btn-md">
-                    Browse Specialists
+                    {t('landing.browseSpecialistsBtn')}
                   </Link>
                   <span className="caption" style={{ marginLeft: 'auto' }}>
-                    English &amp; বাংলা supported
+                    {t('landing.bilingualBadge')}
                   </span>
                 </div>
               </div>
@@ -259,16 +186,14 @@ export function Landing() {
               <form className="bento-booking-card" onSubmit={openQuickBooking}>
                 <div>
                   <span className="section-eyebrow" style={{ marginBottom: 6 }}>
-                    <Calendar size={14} /> Quick Booking
+                    <Calendar size={14} /> {t('landing.quickBookEyebrow')}
                   </span>
-                  <h2 className="h2" style={{ marginBottom: 4 }}>Schedule a Consultation</h2>
-                  <p className="body-sm text-muted">
-                    Choose in-person care or encrypted telemedicine video in seconds.
-                  </p>
+                  <h2 className="h2" style={{ marginBottom: 4 }}>{t('landing.quickBookTitle')}</h2>
+                  <p className="body-sm text-muted">{t('landing.quickBookDesc')}</p>
                 </div>
 
                 <div className="field">
-                  <label className="field-label" htmlFor="hero-specialty">Department / Specialty</label>
+                  <label className="field-label" htmlFor="hero-specialty">{t('landing.deptLabel')}</label>
                   <select
                     id="hero-specialty"
                     className="select"
@@ -276,33 +201,33 @@ export function Landing() {
                     onChange={(e) => setQuickSpecialty(e.target.value)}
                   >
                     {DOCTOR_SPECIALTIES.filter((s) => s !== 'All').map((spec) => (
-                      <option key={spec} value={spec}>{spec}</option>
+                      <option key={spec} value={spec}>{t(`spec.${spec}`, spec)}</option>
                     ))}
                   </select>
                 </div>
 
                 <div className="field">
-                  <span className="field-label">Consultation Mode</span>
+                  <span className="field-label">{t('landing.modeLabel')}</span>
                   <div className="grid-2" style={{ gap: 8 }}>
                     <button
                       type="button"
                       className={`btn btn-sm ${quickMode === 'telemedicine' ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => setQuickMode('telemedicine')}
                     >
-                      <Video size={14} /> Telemedicine
+                      <Video size={14} /> {t('common.telemedicine')}
                     </button>
                     <button
                       type="button"
                       className={`btn btn-sm ${quickMode === 'in_person' ? 'btn-primary' : 'btn-secondary'}`}
                       onClick={() => setQuickMode('in_person')}
                     >
-                      <Building2 size={14} /> In-Person
+                      <Building2 size={14} /> {t('common.inPerson')}
                     </button>
                   </div>
                 </div>
 
                 <div className="field">
-                  <label className="field-label" htmlFor="hero-date">Preferred Date</label>
+                  <label className="field-label" htmlFor="hero-date">{t('landing.dateLabel')}</label>
                   <input
                     id="hero-date"
                     type="date"
@@ -314,30 +239,28 @@ export function Landing() {
                 </div>
 
                 <button type="submit" className="btn btn-primary btn-lg w-full">
-                  Book Appointment <ArrowRight size={16} />
+                  {t('common.bookAppointment')} <ArrowRight size={16} />
                 </button>
               </form>
 
               {/* Emergency Contact Bento Card */}
               <div className="bento-mini-card emergency bento-third">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span className="badge badge-danger">
-                    <PhoneCall size={12} /> 24/7 Emergency Support
-                  </span>
-                  <span className="caption">Urgent Triage</span>
+                  <Badge variant="coral">
+                    <PhoneCall size={12} /> {t('landing.emergencyBadge')}
+                  </Badge>
+                  <span className="caption">{t('landing.emergencyTriage')}</span>
                 </div>
                 <div>
-                  <h3 className="h3" style={{ marginBottom: 4 }}>Immediate Medical Help</h3>
-                  <p className="body-sm text-muted">
-                    Keep your blood group, known allergies, and emergency Health ID ready for hospital admissions.
-                  </p>
+                  <h3 className="h3" style={{ marginBottom: 4 }}>{t('landing.emergencyTitle')}</h3>
+                  <p className="body-sm text-muted">{t('landing.emergencyDesc')}</p>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <a href="tel:999" className="btn btn-danger btn-sm">
-                    <PhoneCall size={14} /> Call Emergency 999
+                    <PhoneCall size={14} /> {t('landing.call999')}
                   </a>
                   <Link to="/contact" className="btn btn-secondary btn-sm">
-                    Hospital Desk
+                    {t('landing.hospitalDesk')}
                   </Link>
                 </div>
               </div>
@@ -345,33 +268,31 @@ export function Landing() {
               {/* Telemedicine & AI Assistant Bento Card */}
               <div className="bento-mini-card telemedicine bento-third">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span className="badge badge-primary">
-                    <Sparkles size={12} /> Telemedicine + AI
-                  </span>
+                  <Badge variant="emerald">
+                    <Sparkles size={12} /> {t('landing.teleAiBadge')}
+                  </Badge>
                   <span className="caption">EN / বাং</span>
                 </div>
                 <div>
-                  <h3 className="h3" style={{ marginBottom: 4 }}>Understand Your Care Clearly</h3>
-                  <p className="body-sm text-muted">
-                    Translate complex clinical abbreviations, prescriptions, and lab findings in plain English or Bengali.
-                  </p>
+                  <h3 className="h3" style={{ marginBottom: 4 }}>{t('landing.teleAiTitle')}</h3>
+                  <p className="body-sm text-muted">{t('landing.teleAiDesc')}</p>
                 </div>
                 <Link to="/login" className="btn btn-secondary btn-sm" style={{ width: 'fit-content' }}>
-                  Open AI Assistant <ArrowRight size={14} />
+                  {t('landing.openAiBtn')} <ArrowRight size={14} />
                 </Link>
               </div>
 
               {/* Health Tips Bento Card */}
               <div className="bento-mini-card tips bento-third">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span className="badge badge-info">{currentTip.tag}</span>
+                  <Badge variant="amber">{currentTip.tag}</Badge>
                   <div style={{ display: 'flex', gap: 4 }}>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
                       style={{ padding: '4px 8px', minHeight: 28 }}
                       aria-label="Previous health tip"
-                      onClick={() => setTipIndex((i) => (i - 1 + HEALTH_TIPS.length) % HEALTH_TIPS.length)}
+                      onClick={() => setTipIndex((i) => (i - 1 + healthTips.length) % healthTips.length)}
                     >
                       <ChevronLeft size={14} />
                     </button>
@@ -380,7 +301,7 @@ export function Landing() {
                       className="btn btn-secondary btn-sm"
                       style={{ padding: '4px 8px', minHeight: 28 }}
                       aria-label="Next health tip"
-                      onClick={() => setTipIndex((i) => (i + 1) % HEALTH_TIPS.length)}
+                      onClick={() => setTipIndex((i) => (i + 1) % healthTips.length)}
                     >
                       <ChevronRight size={14} />
                     </button>
@@ -390,7 +311,9 @@ export function Landing() {
                   <h3 className="h3" style={{ marginBottom: 4 }}>{currentTip.title}</h3>
                   <p className="body-sm text-muted">{currentTip.tip}</p>
                 </div>
-                <span className="caption">Preventive tip {tipIndex + 1} of {HEALTH_TIPS.length}</span>
+                <span className="caption">
+                  {t('landing.tipsCounter')} {tipIndex + 1} {t('landing.tipsOf')} {healthTips.length}
+                </span>
               </div>
             </div>
           </div>
@@ -401,24 +324,24 @@ export function Landing() {
           <div className="container">
             <div className="stats-bento-grid">
               <div className="stat-glass-card">
-                <span className="caption">Clinical Continuity</span>
-                <div className="stat-glass-value">12+ Years</div>
-                <span className="body-sm text-muted">Combined specialist care workflows &amp; longitudinal architecture</span>
+                <span className="caption">{t('stats.continuityLabel')}</span>
+                <div className="stat-glass-value">{t('stats.continuityVal')}</div>
+                <span className="body-sm text-muted">{t('stats.continuityDesc')}</span>
               </div>
               <div className="stat-glass-card">
-                <span className="caption">Verified Specialists</span>
-                <div className="stat-glass-value">6+ Depts</div>
-                <span className="body-sm text-muted">Cardiology, Medicine, Pediatrics, Gynecology, Dermatology &amp; Neurology</span>
+                <span className="caption">{t('stats.specialistsLabel')}</span>
+                <div className="stat-glass-value">{t('stats.specialistsVal')}</div>
+                <span className="body-sm text-muted">{t('stats.specialistsDesc')}</span>
               </div>
               <div className="stat-glass-card">
-                <span className="caption">Telemedicine &amp; Vault</span>
-                <div className="stat-glass-value">24/7 Access</div>
-                <span className="body-sm text-muted">Encrypted signed-URL prescriptions, lab PDFs, and virtual video rooms</span>
+                <span className="caption">{t('stats.vaultLabel')}</span>
+                <div className="stat-glass-value">{t('stats.vaultVal')}</div>
+                <span className="body-sm text-muted">{t('stats.vaultDesc')}</span>
               </div>
               <div className="stat-glass-card">
-                <span className="caption">Unified Care Network</span>
-                <div className="stat-glass-value">4 Portals</div>
-                <span className="body-sm text-muted">Synchronizing Patients, Doctors, Diagnostic Labs &amp; Hospitals</span>
+                <span className="caption">{t('stats.networkLabel')}</span>
+                <div className="stat-glass-value">{t('stats.networkVal')}</div>
+                <span className="body-sm text-muted">{t('stats.networkDesc')}</span>
               </div>
             </div>
           </div>
@@ -430,14 +353,14 @@ export function Landing() {
             <SlidingCarousel
               eyebrow={
                 <>
-                  <Stethoscope size={14} /> Specialist Directory
+                  <Stethoscope size={14} /> {t('doctors.eyebrow')}
                 </>
               }
-              title="Find & Book Trusted Doctors"
+              title={t('doctors.landingTitle')}
               ariaLabel="Specialist doctors sliding cards"
               action={
                 <Link to="/doctors" className="btn btn-secondary btn-sm">
-                  Full Directory <ArrowRight size={14} />
+                  {t('doctors.fullDirectory')} <ArrowRight size={14} />
                 </Link>
               }
             >
@@ -449,7 +372,7 @@ export function Landing() {
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                        <span className="badge badge-primary">{doc.specialty}</span>
+                        <Badge variant="emerald">{t(`spec.${doc.specialty}`, doc.specialty)}</Badge>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.8125rem', fontWeight: 700, color: 'var(--color-warning)' }}>
                           <Star size={14} fill="currentColor" aria-hidden="true" /> {doc.rating}
                         </span>
@@ -462,17 +385,17 @@ export function Landing() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <MapPin size={14} color="var(--accent)" aria-hidden="true" />
-                      <span>{doc.facility} · {doc.experienceYears} yrs exp.</span>
+                      <span>{doc.facility} · {doc.experienceYears} {t('doctors.yrsExp')}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <Clock size={14} color="var(--accent)" aria-hidden="true" />
-                      <span>Next slot: <strong>{doc.nextAvailable}</strong></span>
+                      <span>{t('doctors.nextSlot')}: <strong>{doc.nextAvailable}</strong></span>
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)', marginTop: 'auto' }}>
                     <div>
-                      <div className="caption">Consultation Fee</div>
+                      <div className="caption">{t('doctors.feeLabel')}</div>
                       <strong style={{ fontSize: '1rem', color: 'var(--text-primary)' }}>৳{doc.feeBdt}</strong>
                     </div>
                     <button
@@ -480,14 +403,14 @@ export function Landing() {
                       className="btn btn-primary btn-sm"
                       onClick={() => openDoctorBooking(doc)}
                     >
-                      Book Appointment
+                      {t('common.bookAppointment')}
                     </button>
                   </div>
                 </article>
               ))}
             </SlidingCarousel>
 
-            {/* Search + Filters Bar */}
+            {/* Search + Shadcn Tabs Filters Bar */}
             <div className="doctor-filter-toolbar" style={{ marginTop: 16, marginBottom: 0 }}>
               <div className="doctor-filter-toolbar-top">
                 <div style={{ position: 'relative', flex: 1 }}>
@@ -495,31 +418,22 @@ export function Landing() {
                   <input
                     type="search"
                     className="input has-icon"
-                    placeholder="Filter sliding doctor cards by name, hospital, or specialty..."
-                    aria-label="Filter specialists"
+                    placeholder={t('doctors.filterPlaceholder')}
+                    aria-label={t('doctors.filterPlaceholder')}
                     value={docSearch}
                     onChange={(e) => setDocSearch(e.target.value)}
                   />
                 </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                  {[
-                    { id: 'all', label: 'All Modes' },
-                    { id: 'telemedicine', label: 'Telemedicine' },
-                    { id: 'in_person', label: 'In-Person' },
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`filter-pill-btn ${docMode === m.id ? 'active' : ''}`}
-                      onClick={() => setDocMode(m.id)}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
+                <Tabs value={docMode} onValueChange={setDocMode}>
+                  <TabsList>
+                    <TabsTrigger value="all">{t('common.allModes')}</TabsTrigger>
+                    <TabsTrigger value="telemedicine">{t('common.telemedicine')}</TabsTrigger>
+                    <TabsTrigger value="in_person">{t('common.inPerson')}</TabsTrigger>
+                  </TabsList>
+                </Tabs>
               </div>
 
-              <div className="filter-pills-row" role="group" aria-label="Filter by medical specialty">
+              <div className="filter-pills-row" role="group" aria-label={t('landing.deptLabel')}>
                 {DOCTOR_SPECIALTIES.map((spec) => (
                   <button
                     key={spec}
@@ -527,7 +441,7 @@ export function Landing() {
                     className={`filter-pill-btn ${docSpecialty === spec ? 'active' : ''}`}
                     onClick={() => setDocSpecialty(spec)}
                   >
-                    {spec}
+                    {t(`spec.${spec}`, spec)}
                   </button>
                 ))}
               </div>
@@ -539,12 +453,12 @@ export function Landing() {
         <section className="bento-section">
           <div className="container">
             <SlidingCarousel
-              eyebrow="Connected Care Modules"
-              title="One Medical Record. Every Department."
-              subtitle="Swipe or slide across patient-centered care workflows powered by Material You tonal surfaces."
+              eyebrow={t('services.eyebrow')}
+              title={t('services.title')}
+              subtitle={t('services.subtitle')}
               ariaLabel="Services and departments sliding cards"
             >
-              {SERVICES_BENTO.map((svc) => {
+              {servicesList.map((svc) => {
                 const Icon = svc.icon;
                 return (
                   <div key={svc.title} className="m3-service-card sliding-card">
@@ -566,11 +480,11 @@ export function Landing() {
         <section className="bento-section">
           <div className="container">
             <SlidingCarousel
-              eyebrow="Patient & Clinician Voices"
-              title="Trusted Across Patients & Care Teams"
+              eyebrow={t('testimonials.eyebrow')}
+              title={t('testimonials.title')}
               ariaLabel="Testimonials sliding cards"
             >
-              {TESTIMONIALS.map((item) => (
+              {testimonialsList.map((item) => (
                 <blockquote key={item.author} className="m3-testimonial-slide sliding-card" style={{ margin: 0 }}>
                   <p style={{ fontSize: '0.96875rem', lineHeight: 1.65, color: 'var(--text-primary)', fontWeight: 500, margin: 0 }}>
                     &ldquo;{item.quote}&rdquo;
@@ -585,50 +499,32 @@ export function Landing() {
           </div>
         </section>
 
-        {/* ── 6. FAQ Accordion ─────────────────────────────────────────────── */}
+        {/* ── 6. Shadcn FAQ Accordion ──────────────────────────────────────── */}
         <section className="bento-section">
           <div className="container">
             <div className="bento-section-header">
-              <span className="section-eyebrow">Common Questions</span>
-              <h2 className="section-display-title">Frequently Asked Questions</h2>
+              <span className="section-eyebrow">{t('faq.eyebrow')}</span>
+              <h2 className="section-display-title">{t('faq.title')}</h2>
             </div>
-            <div className="faq-list">
-              {FAQS.map((item, idx) => {
-                const isOpen = openFaq === idx;
-                return (
-                  <div key={item.q} className="faq-item">
-                    <button
-                      type="button"
-                      className="faq-trigger"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                    >
-                      <span>{item.q}</span>
-                      <ChevronDown
-                        size={18}
-                        style={{
-                          flexShrink: 0,
-                          transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                          transition: 'transform var(--transition-fast)',
-                        }}
-                      />
-                    </button>
-                    {isOpen && <div className="faq-answer">{item.a}</div>}
-                  </div>
-                );
-              })}
-            </div>
+            <Accordion type="single" collapsible defaultValue="faq-1">
+              {faqsList.map((item) => (
+                <AccordionItem key={item.id} value={item.id}>
+                  <AccordionTrigger>{item.q}</AccordionTrigger>
+                  <AccordionContent>{item.a}</AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
           </div>
         </section>
       </main>
 
       {/* ── 7. Sticky Consultation CTA ─────────────────────────────────────── */}
-      <div className="sticky-mobile-cta" role="region" aria-label="Quick appointment action">
+      <div className="sticky-mobile-cta" role="region" aria-label={t('sticky.cta')}>
         <div>
           <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--text-primary)' }}>
-            Need a specialist?
+            {t('sticky.title')}
           </div>
-          <div className="caption">Telemedicine or in-clinic slots</div>
+          <div className="caption">{t('sticky.sub')}</div>
         </div>
         <button
           type="button"
@@ -643,11 +539,11 @@ export function Landing() {
             })
           }
         >
-          <Calendar size={14} /> Book Consultation
+          <Calendar size={14} /> {t('sticky.cta')}
         </button>
       </div>
 
-      {/* ── 8. Preserved Single-Line Footer ────────────────────────────────── */}
+      {/* ── 8. Avatar-Only GitHub Credit Footer ────────────────────────────── */}
       <PublicFooter />
 
       <AppointmentBookingModal

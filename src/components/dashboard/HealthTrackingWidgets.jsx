@@ -4,6 +4,7 @@ import { vitalsService } from '../../services/vitalsService';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { useToast } from '../../contexts/ToastContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { formatRelativeDate } from '../../lib/utils';
 
 function MiniSparkline({ values, stroke }) {
@@ -42,6 +43,7 @@ function MiniSparkline({ values, stroke }) {
 
 export function HealthTrackingWidgets({ patientId }) {
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
   const [vitals, setVitals] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -84,7 +86,7 @@ export function HealthTrackingWidgets({ patientId }) {
 
   const metrics = [
     {
-      label: 'Blood Pressure',
+      label: t('vitals.bp'),
       value: latest?.systolic && latest?.diastolic ? `${latest.systolic}/${latest.diastolic}` : '120/80',
       unit: 'mmHg',
       icon: Activity,
@@ -93,7 +95,7 @@ export function HealthTrackingWidgets({ patientId }) {
       series: vitals.map((v) => v.systolic),
     },
     {
-      label: 'Heart Rate',
+      label: t('vitals.hr'),
       value: latest?.heart_rate ?? 72,
       unit: 'bpm',
       icon: HeartPulse,
@@ -102,7 +104,7 @@ export function HealthTrackingWidgets({ patientId }) {
       series: vitals.map((v) => v.heart_rate),
     },
     {
-      label: 'Blood Glucose',
+      label: t('vitals.glucose'),
       value: latest?.blood_glucose ?? 5.5,
       unit: 'mmol/L',
       icon: Droplets,
@@ -111,7 +113,7 @@ export function HealthTrackingWidgets({ patientId }) {
       series: vitals.map((v) => Number(v.blood_glucose)),
     },
     {
-      label: 'Body Weight',
+      label: t('vitals.weight'),
       value: latest?.weight_kg ?? 68.5,
       unit: 'kg',
       icon: Scale,
@@ -122,16 +124,16 @@ export function HealthTrackingWidgets({ patientId }) {
   ];
 
   return (
-    <section aria-label="Health tracking widgets" style={{ marginBottom: 'var(--sp-5)' }}>
+    <section aria-label={t('vitals.title')} style={{ marginBottom: 'var(--sp-5)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--sp-3)', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 className="section-title">Daily Vitals &amp; Health Tracking</h2>
+          <h2 className="section-title">{t('vitals.title')}</h2>
           <p className="caption">
-            {latest?.recorded_at ? `Last updated ${formatRelativeDate(latest.recorded_at)}` : 'Track personal trends between clinic visits'}
+            {latest?.recorded_at ? `${t('vitals.lastUpdated')} ${formatRelativeDate(latest.recorded_at)}` : t('vitals.subtitleDefault')}
           </p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setModalOpen(true)}>
-          <Plus size={14} /> Log Vitals
+          <Plus size={14} /> {t('vitals.logBtn')}
         </button>
       </div>
 
@@ -167,7 +169,7 @@ export function HealthTrackingWidgets({ patientId }) {
         })}
       </div>
 
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Log Health Vitals" size="sm">
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={t('vitals.modalTitle')} size="sm">
         <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="grid-2" style={{ gap: 10 }}>
             <div className="field">
@@ -252,10 +254,10 @@ export function HealthTrackingWidgets({ patientId }) {
 
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
             <Button type="button" variant="secondary" onClick={() => setModalOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
-            <Button type="submit" variant="primary" isLoading={saving} loadingLabel="Saving…">
-              Save Reading
+            <Button type="submit" variant="primary" isLoading={saving} loadingLabel={t('common.loading')}>
+              {t('vitals.saveBtn')}
             </Button>
           </div>
         </form>

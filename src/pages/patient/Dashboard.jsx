@@ -147,7 +147,7 @@ export function PatientDashboard() {
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-secondary btn-md" onClick={() => setShowBookingModal(true)}>
-            <Calendar size={16} color="var(--accent)" /> Book Appointment
+            <Calendar size={16} color="var(--accent)" /> {t('common.bookAppointment')}
           </button>
           <Link to="/patient/ai-assistant" className="btn btn-secondary btn-md">
             <Sparkles size={16} color="var(--accent)" /> {t('patient.aiAssistantBtn')}
@@ -162,7 +162,7 @@ export function PatientDashboard() {
       <div className="patient-identity-ribbon">
         <div className="card identity-card">
           <div className="identity-label">
-            <span>Patient Health ID</span>
+            <span>{t('patient.healthIdLabel')}</span>
             <button
               type="button"
               onClick={copyPatientId}
@@ -178,21 +178,21 @@ export function PatientDashboard() {
         </div>
 
         <div className="card identity-card">
-          <div className="identity-label">Blood Group</div>
+          <div className="identity-label">{t('patient.bloodGroupLabel')}</div>
           <div className="identity-value danger-text">
             <Heart size={16} fill="var(--color-danger)" color="var(--color-danger)" /> {bloodGroup}
           </div>
         </div>
 
         <div className="card identity-card">
-          <div className="identity-label">Known Allergies</div>
+          <div className="identity-label">{t('patient.allergiesLabel')}</div>
           <div className="identity-value" style={{ fontSize: '0.875rem' }}>
             {allergies}
           </div>
         </div>
 
         <div className="card identity-card">
-          <div className="identity-label">Emergency Contact</div>
+          <div className="identity-label">{t('patient.emergencyContactLabel')}</div>
           <div className="identity-value" style={{ fontSize: '0.875rem' }}>
             {emergencyContact}
           </div>
@@ -207,7 +207,7 @@ export function PatientDashboard() {
               <Pill size={20} />
             </div>
             <div className="stat-content">
-              <div className="stat-label">Active Prescriptions</div>
+              <div className="stat-label">{t('patient.statRx')}</div>
               <div className="stat-number">
                 {loading ? '…' : (dashboardData?.stats?.prescriptions || 0)}
               </div>
@@ -221,7 +221,7 @@ export function PatientDashboard() {
               <FlaskConical size={20} />
             </div>
             <div className="stat-content">
-              <div className="stat-label">Diagnostic Reports</div>
+              <div className="stat-label">{t('patient.statReports')}</div>
               <div className="stat-number">
                 {loading ? '…' : (dashboardData?.stats?.reports || 0)}
               </div>
@@ -235,7 +235,7 @@ export function PatientDashboard() {
               <BedDouble size={20} />
             </div>
             <div className="stat-content">
-              <div className="stat-label">Hospital Visits</div>
+              <div className="stat-label">{t('patient.statVisits')}</div>
               <div className="stat-number">
                 {loading ? '…' : (dashboardData?.stats?.visits || 0)}
               </div>
@@ -249,7 +249,7 @@ export function PatientDashboard() {
               <Building2 size={20} />
             </div>
             <div className="stat-content">
-              <div className="stat-label">Authorized Providers</div>
+              <div className="stat-label">{t('patient.statProviders')}</div>
               <div className="stat-number">
                 {loading ? '…' : (dashboardData?.stats?.providers || 0)}
               </div>
@@ -489,20 +489,20 @@ export function PatientDashboard() {
           <div className="card" style={{ padding: 'var(--sp-5)', borderRadius: 'var(--radius-xl)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, borderBottom: '1px solid var(--border-default)', paddingBottom: 10 }}>
               <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Calendar size={16} color="var(--accent)" /> Upcoming Visits ({appointments.length})
+                <Calendar size={16} color="var(--accent)" /> {t('patient.upcomingVisits')} ({appointments.length})
               </h3>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowBookingModal(true)}>
-                <Plus size={14} /> Book
+                <Plus size={14} /> {t('common.bookAppointment')}
               </button>
             </div>
 
             {appointments.length === 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <p className="body-sm text-muted" style={{ margin: 0 }}>
-                  No upcoming clinic or telemedicine visits scheduled.
+                  {t('patient.noUpcomingVisits')}
                 </p>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowBookingModal(true)}>
-                  Schedule Consultation
+                  {t('patient.scheduleVisitBtn')}
                 </button>
               </div>
             ) : (
@@ -523,11 +523,11 @@ export function PatientDashboard() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                       <strong style={{ fontSize: '0.84375rem' }}>{appt.doctor_name}</strong>
                       <span className={`badge ${appt.visit_type === 'telemedicine' ? 'badge-primary' : 'badge-info'}`} style={{ fontSize: '0.625rem' }}>
-                        {appt.visit_type === 'telemedicine' ? 'Telemedicine' : 'In-Person'}
+                        {appt.visit_type === 'telemedicine' ? t('common.telemedicine') : t('common.inPerson')}
                       </span>
                     </div>
                     <div className="caption">
-                      {appt.specialty} · {appt.appointment_date} at {appt.time_slot}
+                      {t(`spec.${appt.specialty}`, appt.specialty)} · {appt.appointment_date} · {appt.time_slot}
                     </div>
                     {appt.visit_type === 'telemedicine' && (
                       <button
@@ -536,13 +536,13 @@ export function PatientDashboard() {
                         style={{ marginTop: 2 }}
                         onClick={() => setTelemedicineTarget(appt)}
                       >
-                        <Video size={13} /> Join Video Call
+                        <Video size={13} /> {t('patient.joinVideoCall')}
                       </button>
                     )}
                   </div>
                 ))}
                 <Link to="/patient/appointments" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}>
-                  Manage all appointments →
+                  {t('patient.manageAppointments')} →
                 </Link>
               </div>
             )}

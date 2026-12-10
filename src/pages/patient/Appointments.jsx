@@ -2,20 +2,24 @@ import { useState, useEffect, useCallback } from 'react';
 import { Calendar, Video, Building2, Plus, Clock, XCircle } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { appointmentService } from '../../services/appointmentService';
 import { AppointmentBookingModal } from '../../components/appointments/AppointmentBookingModal';
 import { TelemedicineModal } from '../../components/appointments/TelemedicineModal';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/shadcn/Tabs';
+import { Badge } from '../../components/ui/shadcn/Badge';
 
 export function PatientAppointments() {
   const { profile, user } = useAuth();
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
   const patientId = profile?.id || user?.id;
 
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('upcoming'); // 'upcoming' | 'all'
+  const [filter, setFilter] = useState('upcoming');
   const [showBooking, setShowBooking] = useState(false);
   const [telemedicineTarget, setTelemedicineTarget] = useState(null);
 
@@ -55,30 +59,26 @@ export function PatientAppointments() {
   return (
     <div className="dashboard-container">
       <PageHeader
-        title="Appointments & Telemedicine"
-        subtitle="Manage scheduled specialist visits, launch encrypted video consultations, or book a new slot."
+        title={t('appts.title')}
+        subtitle={t('appts.subtitle')}
         actions={
           <button type="button" className="btn btn-primary btn-md" onClick={() => setShowBooking(true)}>
-            <Plus size={16} /> Book Appointment
+            <Plus size={16} /> {t('common.bookAppointment')}
           </button>
         }
       />
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 'var(--sp-5)' }}>
-        <button
-          type="button"
-          className={`btn btn-sm ${filter === 'upcoming' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => setFilter('upcoming')}
-        >
-          Scheduled ({appointments.filter((a) => a.status === 'scheduled').length})
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${filter === 'all' ? 'btn-primary' : 'btn-secondary'}`}
-          onClick={() => setFilter('all')}
-        >
-          All History ({appointments.length})
-        </button>
+      <div style={{ marginBottom: 'var(--sp-5)' }}>
+        <Tabs value={filter} onValueChange={setFilter}>
+          <TabsList>
+            <TabsTrigger value="upcoming">
+              {t('appts.scheduledTab')} ({appointments.filter((a) => a.status === 'scheduled').length})
+            </TabsTrigger>
+            <TabsTrigger value="all">
+              {t('appts.historyTab')} ({appointments.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {loading ? (
@@ -89,11 +89,11 @@ export function PatientAppointments() {
       ) : visibleAppointments.length === 0 ? (
         <EmptyState
           icon={Calendar}
-          title={filter === 'upcoming' ? 'No upcoming appointments' : 'No appointment history yet'}
-          description="Schedule an in-person clinic checkup or a live telemedicine video consultation with a specialist."
+          title={filter === 'upcoming' ? t('appts.emptyTitle') : t('appts.emptyAllTitle')}
+          description={t('appts.emptyDesc')}
           action={
             <button type="button" className="btn btn-primary btn-md" onClick={() => setShowBooking(true)}>
-              <Plus size={16} /> Book First Consultation
+              <Plus size={16} /> {t('appts.bookFirst')}
             </button>
           }
         />
@@ -108,16 +108,18 @@ export function PatientAppointments() {
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                   <div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-                      <span className={`badge ${isTelemed ? 'badge-primary' : 'badge-info'}`}>
+                      <Badge variant={isTelemed ? 'emerald' : 'sky'}>
                         {isTelemed ? <Video size={12} /> : <Building2 size={12} />}
-                        {isTelemed ? 'Telemedicine' : 'In-Person'}
-                      </span>
-                      <span className={`badge ${isCancelled ? 'badge-danger' : 'badge-success'}`}>
+                        {isTelemed ? t('common.telemedicine') : t('common.inPerson')}
+                      </Badge>
+                      <Badge variant={isCancelled ? 'coral' : 'default'}>
                         {appt.status}
-                      </span>
+                      </Badge>
                     </div>
                     <h3 className="h3" style={{ margin: 0 }}>{appt.doctor_name}</h3>
-                    <p className="body-sm text-muted" style={{ margin: '2px 0 0' }}>{appt.specialty}</p>
+                    <p className="body-sm text-muted" style={{ margin: '2px 0 0' }}>
+                      {t(`spec.${appt.specialty}`, appt.specialty)}
+                    </p>
                   </div>
                 </div>
 
@@ -132,7 +134,7 @@ export function PatientAppointments() {
 
                 {appt.reason && (
                   <p className="caption" style={{ background: 'var(--bg-surface-muted)', padding: '8px 12px', borderRadius: 'var(--radius-md)' }}>
-                    Reason: {appt.reason}
+                    {appt.reason}
                   </p>
                 )}
 
@@ -144,7 +146,7 @@ export function PatientAppointments() {
                         className="btn btn-primary btn-sm"
                         onClick={() => setTelemedicineTarget(appt)}
                       >
-                        <Video size={14} /> Join Video Consultation
+                        <Video size={14} /> {t('appts.joinVideo')}
                       </button>
                     )}
                     <button
@@ -152,7 +154,7 @@ export function PatientAppointments() {
                       className="btn btn-secondary btn-sm"
                       onClick={() => handleCancel(appt)}
                     >
-                      <XCircle size={14} /> Cancel
+                      <XCircle size={14} /> {t('appts.cancelAppt')}
                     </button>
                   </div>
                 )}

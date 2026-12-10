@@ -5,6 +5,7 @@ import {
 import { aiService } from '../../services/aiService';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Button } from '../../components/ui/Button';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/shadcn/Tabs';
 
 const sampleTerms = [
   {
@@ -167,76 +168,28 @@ export function PatientAiAssistant() {
         </div>
       )}
 
-      {/* Tool Selector Tabs */}
-      <div className="grid-3" style={{ gap: 'var(--sp-4)', marginBottom: 'var(--sp-6)' }}>
-        <button
-          type="button"
-          className="card card-hover"
-          onClick={() => { setSelectedTool('term'); setExplanationOutput(null); setAiStatus({ source: null, isUnavailable: false }); }}
-          style={{
-            padding: 'var(--sp-5)',
-            textAlign: 'left',
-            cursor: 'pointer',
-            borderColor: selectedTool === 'term' ? 'var(--accent)' : 'var(--border-default)',
-            backgroundColor: selectedTool === 'term' ? 'var(--accent-subtle)' : 'var(--bg-surface)',
+      {/* Shadcn Tool Selector Tabs */}
+      <div style={{ marginBottom: 'var(--sp-5)' }}>
+        <Tabs
+          value={selectedTool}
+          onValueChange={(val) => {
+            setSelectedTool(val);
+            setExplanationOutput(null);
+            setAiStatus({ source: null, isUnavailable: false });
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <BookOpen size={20} color="var(--accent)" />
-            <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Medical Term Simplifier
-            </h3>
-          </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.4 }}>
-            Translate Latin abbreviations, clinical test codes, and complex diagnoses.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          className="card card-hover"
-          onClick={() => { setSelectedTool('prescription'); setExplanationOutput(null); setAiStatus({ source: null, isUnavailable: false }); }}
-          style={{
-            padding: 'var(--sp-5)',
-            textAlign: 'left',
-            cursor: 'pointer',
-            borderColor: selectedTool === 'prescription' ? 'var(--accent)' : 'var(--border-default)',
-            backgroundColor: selectedTool === 'prescription' ? 'var(--accent-subtle)' : 'var(--bg-surface)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <Pill size={20} color="var(--color-blue)" />
-            <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Explain Prescription
-            </h3>
-          </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.4 }}>
-            Break down dosage timing, meal instructions, and medication purpose.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          className="card card-hover"
-          onClick={() => { setSelectedTool('report'); setExplanationOutput(null); setAiStatus({ source: null, isUnavailable: false }); }}
-          style={{
-            padding: 'var(--sp-5)',
-            textAlign: 'left',
-            cursor: 'pointer',
-            borderColor: selectedTool === 'report' ? 'var(--accent)' : 'var(--border-default)',
-            backgroundColor: selectedTool === 'report' ? 'var(--accent-subtle)' : 'var(--bg-surface)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <FlaskConical size={20} color="var(--color-purple)" />
-            <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-              Explain Lab Findings
-            </h3>
-          </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.4 }}>
-            Understand standard physiological reference ranges and lab parameters.
-          </p>
-        </button>
+          <TabsList>
+            <TabsTrigger value="term">
+              <BookOpen size={15} /> {t('ai.tabTerm')}
+            </TabsTrigger>
+            <TabsTrigger value="prescription">
+              <Pill size={15} /> {t('ai.tabRx')}
+            </TabsTrigger>
+            <TabsTrigger value="report">
+              <FlaskConical size={15} /> {t('ai.tabReport')}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Main Interactive Tool Area */}

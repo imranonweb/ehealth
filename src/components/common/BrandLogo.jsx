@@ -1,15 +1,8 @@
-export function BrandLogo({ compact = false, size = 38 }) {
-  const height = compact ? Math.min(size, 36) : size;
+export function BrandLogo({ compact = false, size = 34 }) {
+  const height = compact ? Math.min(size, 30) : size;
 
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        minWidth: 0,
-        textDecoration: 'none',
-      }}
-    >
+    <span className="brand-logo-badge">
       <img
         src="/Ehealthlogo.png"
         alt="E-Health"

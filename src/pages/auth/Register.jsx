@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { ROLES } from '../../lib/permissions';
 import {
   validateRequired,
@@ -35,6 +36,7 @@ export function Register() {
 
   const { signUp, resendConfirmation } = useAuth();
   const { success, error: toastError } = useToast();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -210,9 +212,9 @@ export function Register() {
         <ShieldCheck size={14} /> Patient Health Vault Registration
       </div>
 
-      <h1 className="h2" style={{ marginBottom: 6 }}>Create Patient Account</h1>
+      <h1 className="h2" style={{ marginBottom: 6 }}>{t('auth.createAccountTitle')}</h1>
       <p className="body-sm text-muted" style={{ marginBottom: 20 }}>
-        Receive a universal Health ID (`P-XXXXXXXX`) and full consent control over your clinical records.
+        {t('auth.createAccountSub')}
       </p>
 
       {errorMsg && (

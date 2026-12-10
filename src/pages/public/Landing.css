@@ -202,8 +202,8 @@
 }
 
 .bento-mini-card.emergency {
-  background: linear-gradient(135deg, var(--color-danger-bg) 0%, var(--bg-surface) 100%);
-  border-color: rgba(220, 38, 38, 0.18);
+  background: linear-gradient(135deg, var(--md-coral-container) 0%, var(--bg-surface) 100%);
+  border-color: rgba(225, 29, 72, 0.22);
 }
 
 .bento-mini-card.telemedicine {
@@ -213,7 +213,7 @@
 
 .bento-mini-card.tips {
   background: linear-gradient(135deg, var(--md-tertiary-container) 0%, var(--bg-surface) 100%);
-  border-color: var(--border-default);
+  border-color: rgba(217, 119, 6, 0.22);
 }
 
 /* ── 2. Health Statistics Grid ───────────────────────────────────────────── */
