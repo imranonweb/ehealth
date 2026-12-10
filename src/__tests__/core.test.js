@@ -18,7 +18,7 @@ import {
   formatPatientId,
 } from '../lib/utils';
 import { aiService } from '../services/aiService';
-import { parseAiSections, parseInlineTokens } from '../lib/aiFormat';
+import { parseAiSections, parseInlineTokens, formatPrescriptionForAi, formatReportForAi } from '../lib/aiFormat';
 import { appointmentService } from '../services/appointmentService';
 import { vitalsService } from '../services/vitalsService';
 import {
@@ -238,5 +238,29 @@ describe('aiFormat', () => {
       { type: 'code', value: '5mg' },
       { type: 'text', value: ') daily.' },
     ]);
+  });
+
+  it('formats structured prescriptions and diagnostic reports for AI reading', () => {
+    const rxText = formatPrescriptionForAi({
+      diagnosis: 'Essential Hypertension',
+      prescription_date: '2026-12-10',
+      doctor: { full_name: 'Dr. Farhana Rahman' },
+      medications: [
+        { name: 'Amlodipine', dosage: '5mg', frequency: '1+0+0', duration: '30 days', instructions: 'After breakfast' },
+      ],
+      instructions: 'Low salt diet',
+    });
+    expect(rxText).toContain('Diagnosis: Essential Hypertension');
+    expect(rxText).toContain('Amlodipine — 5mg — 1+0+0 — 30 days — After breakfast');
+    expect(rxText).toContain('Advice / Instructions: Low salt diet');
+
+    const repText = formatReportForAi({
+      test_name: 'Complete Blood Count',
+      test_category: 'Hematology',
+      test_results: [{ parameter: 'Hemoglobin', value: '13.5', unit: 'g/dL', referenceRange: '12-16', flag: 'Normal' }],
+      summary: 'Within expected range',
+    });
+    expect(repText).toContain('Test: Complete Blood Count');
+    expect(repText).toContain('Hemoglobin: 13.5 g/dL');
   });
 });

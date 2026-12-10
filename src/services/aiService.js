@@ -70,11 +70,12 @@ export const aiService = {
    * with an explicit session JWT header. Falls back to the local medical glossary only when
    * live AI is unavailable, never fabricating reassuring clinical prose.
    */
-  async explainMedicalContent({ action = 'explain_term', term, text, language = 'en' }) {
+  async explainMedicalContent({ action = 'explain_term', term, text, fileData = null, language = 'en' }) {
     const targetInput = (action === 'explain_term' ? term : text) || '';
     const trimmedInput = targetInput.trim();
+    const hasFile = Boolean(fileData?.base64 && fileData?.mimeType && action !== 'explain_term');
 
-    if (!trimmedInput) {
+    if (!trimmedInput && !hasFile) {
       return {
         explanation: null,
         disclaimer: DISCLAIMER,
@@ -92,7 +93,13 @@ export const aiService = {
         const accessToken = sessionData?.session?.access_token;
 
         const { data, error } = await supabase.functions.invoke('gemini-ai', {
-          body: { action, term, text, language },
+          body: {
+            action,
+            term,
+            text: trimmedInput,
+            ...(hasFile ? { fileData: { mimeType: fileData.mimeType, base64: fileData.base64 } } : {}),
+            language,
+          },
           headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
         });
 

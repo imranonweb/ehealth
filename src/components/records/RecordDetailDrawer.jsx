@@ -1,15 +1,21 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Printer, Pill, FlaskConical, Building2, FileText, Calendar,
-  User, Stethoscope, Eye, Loader2
+  User, Stethoscope, Eye, Loader2, Sparkles,
 } from 'lucide-react';
 import { Drawer } from '../ui/Drawer';
 import { PdfViewerModal } from '../common/PdfViewerModal';
 import { EmptyState } from '../ui/EmptyState';
 import { formatDate, parseMedications } from '../../lib/utils';
 import { patientService } from '../../services/patientService';
+import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function RecordDetailDrawer({ isOpen, onClose, record }) {
+  const { profile } = useAuth();
+  const { t } = useLanguage();
+  const navigate = useNavigate();
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(false);
   const [docViewerOpen, setDocViewerOpen] = useState(false);
@@ -347,7 +353,24 @@ export function RecordDetailDrawer({ isOpen, onClose, record }) {
             )}
 
             {/* Document attachment button or empty document notice */}
-            <div className="record-detail-document no-print" style={{ marginTop: 'var(--sp-6)', paddingTop: 'var(--sp-4)', borderTop: '1px solid var(--border-default)' }}>
+            <div className="record-detail-document no-print" style={{ marginTop: 'var(--sp-6)', paddingTop: 'var(--sp-4)', borderTop: '1px solid var(--border-default)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {profile?.role === 'patient' && (recordType === 'prescription' || recordType === 'diagnostic_report') && (detail?.id || record?.record_reference_id) && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-md w-full"
+                  onClick={() => {
+                    const targetId = detail?.id || record?.record_reference_id;
+                    const tab = recordType === 'prescription' ? 'prescription' : 'report';
+                    const paramKey = recordType === 'prescription' ? 'rxId' : 'reportId';
+                    onClose?.();
+                    navigate(`/patient/ai-assistant?tab=${tab}&${paramKey}=${encodeURIComponent(targetId)}`);
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 700 }}
+                >
+                  <Sparkles size={16} color="var(--accent)" /> {t('ai.explainWithAiBtn')}
+                </button>
+              )}
+
               {documentPath ? (
                 <button
                   type="button"

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Pill, Calendar, ChevronRight, Search, Eye, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Pill, Calendar, ChevronRight, Search, Eye, RefreshCw, Sparkles } from 'lucide-react';
 import { usePatientPrescriptions } from '../../hooks/useMedicalRecords';
 import { formatDate, parseMedications } from '../../lib/utils';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
@@ -164,7 +165,14 @@ export function PatientPrescriptions() {
                   )}
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border-default)', gap: 10 }}>
-                    <div>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                      <Link
+                        to={`/patient/ai-assistant?tab=prescription&rxId=${encodeURIComponent(p.id)}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="btn btn-primary btn-sm"
+                      >
+                        <Sparkles size={13} /> Explain with AI
+                      </Link>
                       {p.document_path ? (
                         <button
                           type="button"

@@ -15,6 +15,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { QuickActionCard } from '../../components/ui/QuickActionCard';
 import { QuickPatientLookup } from '../../components/dashboard/QuickPatientLookup';
+import { BreakdownWidget, GoalMeterWidget } from '../../components/dashboard/DashboardWidgets';
 import { Badge } from '../../components/ui/shadcn/Badge';
 import './DoctorDashboard.css';
 
@@ -82,7 +83,6 @@ export function DoctorDashboard() {
           </Badge>
         )}
         title={`${getLocalizedGreeting()}, Dr. ${doctorName}`}
-        subtitle={t('doctorDash.sub')}
       />
 
       {/* Fast Patient Health ID / Name Lookup */}
@@ -92,27 +92,24 @@ export function DoctorDashboard() {
         buttonLabel={t('doctorDash.lookupBtn')}
       />
 
-      {/* Quick Actions — 3 clinical workflows */}
+      {/* Quick Actions — 3 compact clinical workflows */}
       <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <QuickActionCard
           to="/doctor/prescriptions/new"
           icon={Plus}
           label={t('doctorDash.quickNewRx')}
-          description={t('doctorDash.quickNewRxDesc')}
           color="var(--color-blue)"
         />
         <QuickActionCard
           to="/doctor/patients"
           icon={Search}
           label={t('doctorDash.quickFindPatient')}
-          description={t('doctorDash.quickFindPatientDesc')}
           color="var(--color-teal)"
         />
         <QuickActionCard
           to="/doctor/prescriptions"
           icon={Pill}
           label={t('doctorDash.quickIssuedRx')}
-          description={t('doctorDash.quickIssuedRxDesc')}
           color="var(--color-purple)"
         />
       </div>
@@ -175,6 +172,32 @@ export function DoctorDashboard() {
         />
       </div>
 
+      {/* Doctor Operational Widgets */}
+      <div className="grid-2" style={{ gap: 'var(--sp-4)', marginBottom: 'var(--sp-5)' }}>
+        <BreakdownWidget
+          title={t('widgets.rxMixTitle')}
+          badge={`${(data.prescriptionCount || 0) + (data.reportCount || 0) + (data.visitCount || 0)} ${t('widgets.recordsTotal')}`}
+          items={[
+            { label: t('doctorDash.typeRx'), value: data.prescriptionCount || 0, color: 'var(--color-blue)' },
+            { label: t('doctorDash.typeLab'), value: data.reportCount || 0, color: 'var(--color-purple)' },
+            { label: t('doctorDash.typeVisit'), value: data.visitCount || 0, color: 'var(--color-teal)' },
+          ]}
+          action={{ to: '/doctor/prescriptions', label: t('doctorDash.quickIssuedRx') }}
+        />
+        <GoalMeterWidget
+          title={t('widgets.careCoverageTitle')}
+          centerValue={loading ? '…' : data.patientCount}
+          centerLabel={t('doctorDash.colPatient')}
+          progressPct={data.patientCount > 0 ? Math.min(100, Math.round(((data.prescriptionCount || 0) / Math.max(1, data.patientCount)) * 35)) : 0}
+          tone="var(--color-teal)"
+          metrics={[
+            { label: t('doctorDash.statPatients'), value: data.patientCount },
+            { label: t('doctorDash.statRx'), value: data.prescriptionCount },
+          ]}
+          action={{ to: '/doctor/patients', label: t('doctorDash.viewAllPatients') }}
+        />
+      </div>
+
       {/* Recent Patient Activity */}
       <div className="card" style={{ boxShadow: 'var(--shadow-sm)', borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}>
         <div style={{
@@ -187,14 +210,9 @@ export function DoctorDashboard() {
           flexWrap: 'wrap',
           gap: 12,
         }}>
-          <div>
-            <h2 className="card-title" style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0 }}>
-              {t('doctorDash.recentTitle')}
-            </h2>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              {t('doctorDash.recentSub')}
-            </p>
-          </div>
+          <h2 className="card-title" style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0 }}>
+            {t('doctorDash.recentTitle')}
+          </h2>
           <Link to="/doctor/patients" className="btn btn-secondary btn-sm">
             {t('doctorDash.viewAllPatients')} <ArrowRight size={14} />
           </Link>

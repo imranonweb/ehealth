@@ -12,6 +12,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { QuickActionCard } from '../../components/ui/QuickActionCard';
 import { QuickPatientLookup } from '../../components/dashboard/QuickPatientLookup';
+import { BreakdownWidget, GoalMeterWidget } from '../../components/dashboard/DashboardWidgets';
 import { Badge } from '../../components/ui/shadcn/Badge';
 
 export function HospitalDashboard() {
@@ -45,6 +46,11 @@ export function HospitalDashboard() {
 
   const hospitalName = profile?.full_name || 'Hospital Center';
   const activeCaseCount = visits.filter((v) => !v.discharge_date).length;
+  const completedCaseCount = Math.max(0, visits.length - activeCaseCount);
+  const emergencyCount = visits.filter((v) => v.visit_type === 'emergency').length;
+  const inpatientCount = visits.filter((v) => v.visit_type === 'inpatient' || v.visit_type === 'admission').length;
+  const outpatientCount = Math.max(0, visits.length - emergencyCount - inpatientCount);
+  const activeRatioPct = visits.length > 0 ? Math.round((activeCaseCount / visits.length) * 100) : 0;
 
   const handleViewDetail = (v) => {
     setSelectedRecord({
@@ -64,7 +70,6 @@ export function HospitalDashboard() {
           </Badge>
         )}
         title={hospitalName}
-        subtitle={t('hospDash.sub')}
       />
 
       {/* Quick Patient Central Index Lookup */}
@@ -74,27 +79,24 @@ export function HospitalDashboard() {
         buttonLabel={t('hospDash.lookupBtn')}
       />
 
-      {/* Quick Actions — 3 workflows */}
+      {/* Quick Actions — 3 compact workflows */}
       <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <QuickActionCard
           to="/hospital/visits/new"
           icon={Plus}
           label={t('hospDash.quickVisit')}
-          description={t('hospDash.quickVisitDesc')}
           color="var(--color-blue)"
         />
         <QuickActionCard
           to="/hospital/prescriptions/new"
           icon={Pill}
           label={t('hospDash.quickRx')}
-          description={t('hospDash.quickRxDesc')}
           color="var(--color-purple)"
         />
         <QuickActionCard
           to="/hospital/patients"
           icon={Users}
           label={t('hospDash.quickPatients')}
-          description={t('hospDash.quickPatientsDesc')}
           color="var(--color-teal)"
         />
       </div>
@@ -123,6 +125,32 @@ export function HospitalDashboard() {
         />
       </div>
 
+      {/* Hospital Operations Widgets */}
+      <div className="grid-2" style={{ gap: 'var(--sp-4)', marginBottom: 'var(--sp-5)' }}>
+        <BreakdownWidget
+          title={t('widgets.hospEncounterMixTitle')}
+          badge={`${visits.length} ${t('hospDash.encountersBadge')}`}
+          items={[
+            { label: t('widgets.inpatientLabel'), value: inpatientCount, color: 'var(--color-blue)' },
+            { label: t('widgets.emergencyLabel'), value: emergencyCount, color: 'var(--color-danger)' },
+            { label: t('widgets.outpatientLabel'), value: outpatientCount, color: 'var(--color-teal)' },
+          ]}
+          action={{ to: '/hospital/visits', label: t('hospDash.viewAll') }}
+        />
+        <GoalMeterWidget
+          title={t('widgets.hospLoadTitle')}
+          centerValue={`${activeRatioPct}%`}
+          centerLabel={t('widgets.activeLabel')}
+          progressPct={activeRatioPct}
+          tone="var(--color-warning)"
+          metrics={[
+            { label: t('widgets.activeLabel'), value: activeCaseCount },
+            { label: t('widgets.completedLabel'), value: completedCaseCount },
+          ]}
+          action={{ to: '/hospital/visits/new', label: t('hospDash.quickVisit') }}
+        />
+      </div>
+
       {/* Recent Admissions & Encounters */}
       <div className="card" style={{ boxShadow: 'var(--shadow-sm)', borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}>
         <div style={{
@@ -135,25 +163,20 @@ export function HospitalDashboard() {
           flexWrap: 'wrap',
           gap: 12,
         }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h2 className="card-title" style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                {t('hospDash.recentTitle')}
-              </h2>
-              {visits.length > 0 && (
-                <span className="badge badge-primary" style={{ fontSize: '0.75rem', padding: '2px 10px' }}>
-                  {visits.length} {t('hospDash.encountersBadge')}
-                </span>
-              )}
-              {activeCaseCount > 0 && (
-                <Badge variant="amber">
-                  {activeCaseCount} {t('hospDash.activeCases')}
-                </Badge>
-              )}
-            </div>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              {t('hospDash.recentSub')}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h2 className="card-title" style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              {t('hospDash.recentTitle')}
+            </h2>
+            {visits.length > 0 && (
+              <span className="badge badge-primary" style={{ fontSize: '0.75rem', padding: '2px 10px' }}>
+                {visits.length} {t('hospDash.encountersBadge')}
+              </span>
+            )}
+            {activeCaseCount > 0 && (
+              <Badge variant="amber">
+                {activeCaseCount} {t('hospDash.activeCases')}
+              </Badge>
+            )}
           </div>
           <Link to="/hospital/visits" className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             {t('hospDash.viewAll')} <ArrowRight size={14} />

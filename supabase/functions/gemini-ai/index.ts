@@ -2,7 +2,15 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') || '*';
-const MAX_INPUT_CHARS = 2000;
+const MAX_INPUT_CHARS = 3000;
+const MAX_BASE64_CHARS = 7500000;
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
 const ALLOWED_ACTIONS = new Set(['explain_term', 'explain_prescription', 'explain_report']);
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
 
@@ -116,8 +124,31 @@ serve(async (req) => {
     const rawInput = action === 'explain_term' ? body.term : body.text;
     const input = typeof rawInput === 'string' ? rawInput.trim() : '';
 
-    if (!input) {
-      return jsonResponse({ error: 'Input text or medical term is required' }, 400);
+    const rawFile = body.fileData && typeof body.fileData === 'object' ? body.fileData : null;
+    let inlinePart: { inline_data: { mime_type: string; data: string } } | null = null;
+
+    if (rawFile && action !== 'explain_term') {
+      const mimeType = typeof rawFile.mimeType === 'string' ? rawFile.mimeType.trim().toLowerCase() : '';
+      const rawBase64 = typeof rawFile.base64 === 'string' ? rawFile.base64.trim() : '';
+      const cleanBase64 = rawBase64.replace(/^data:[^;]+;base64,/i, '');
+
+      if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+        return jsonResponse({ error: 'Unsupported document type. Upload JPG, PNG, WEBP, or PDF.' }, 400);
+      }
+      if (!cleanBase64 || cleanBase64.length > MAX_BASE64_CHARS) {
+        return jsonResponse({ error: 'Attached document must be under 5 MB' }, 400);
+      }
+
+      inlinePart = {
+        inline_data: {
+          mime_type: mimeType === 'image/jpg' ? 'image/jpeg' : mimeType,
+          data: cleanBase64,
+        },
+      };
+    }
+
+    if (!input && !inlinePart) {
+      return jsonResponse({ error: 'Input text, medical term, or prescription/report document is required' }, 400);
     }
 
     if (input.length > MAX_INPUT_CHARS) {
@@ -136,8 +167,17 @@ serve(async (req) => {
       action === 'explain_term'
         ? `Please explain this medical term for a patient:\n\n${input}`
         : action === 'explain_prescription'
-        ? `Please explain these prescription instructions for a patient without altering doses:\n\n${input}`
-        : `Please explain these diagnostic report findings for a patient without diagnosing:\n\n${input}`;
+        ? inlinePart
+          ? `Carefully read the attached prescription image or PDF${input ? ` along with these notes:\n${input}` : ''}. List each medication, explain what it is generally used for, translate dosing schedules (e.g., 1+0+1, BD, OD, PRN) and meal instructions into plain language without altering doses, and note any unreadable handwriting clearly.`
+          : `Please explain these prescription instructions for a patient without altering doses:\n\n${input}`
+        : inlinePart
+          ? `Carefully read the attached diagnostic lab report image or PDF${input ? ` along with these notes:\n${input}` : ''}. Explain what the listed tests measure in plain language without diagnosing.`
+          : `Please explain these diagnostic report findings for a patient without diagnosing:\n\n${input}`;
+
+    const userParts: Array<Record<string, unknown>> = [{ text: userPrompt }];
+    if (inlinePart) {
+      userParts.push(inlinePart);
+    }
 
     const requestPayload = JSON.stringify({
       system_instruction: {
@@ -146,7 +186,7 @@ serve(async (req) => {
       contents: [
         {
           role: 'user',
-          parts: [{ text: userPrompt }],
+          parts: userParts,
         },
       ],
       generationConfig: {

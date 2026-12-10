@@ -11,6 +11,7 @@ import { appointmentService } from '../../services/appointmentService';
 import { MedicalTimeline } from '../../components/records/MedicalTimeline';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
 import { HealthTrackingWidgets } from '../../components/dashboard/HealthTrackingWidgets';
+import { BreakdownWidget, ActiveMedicationsWidget } from '../../components/dashboard/DashboardWidgets';
 import { AppointmentBookingModal } from '../../components/appointments/AppointmentBookingModal';
 import { TelemedicineModal } from '../../components/appointments/TelemedicineModal';
 import { formatPatientId, formatDate, parseMedications } from '../../lib/utils';
@@ -147,9 +148,6 @@ export function PatientDashboard() {
           <h1 className="page-title">
             {getLocalizedGreeting()}, {patientName}
           </h1>
-          <p className="page-sub">
-            {t('patient.dashboardSub')}
-          </p>
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -268,69 +266,30 @@ export function PatientDashboard() {
       {/* Daily Health Tracking Widgets */}
       <HealthTrackingWidgets patientId={profileId} />
 
-      {/* New Account Onboarding Guide (Shown when records are empty) */}
-      {!loading && (!dashboardData?.stats?.prescriptions && !dashboardData?.stats?.reports && !dashboardData?.stats?.visits) && (
-        <div className="card" style={{ padding: '24px', marginBottom: 'var(--sp-8)', borderRadius: 'var(--radius-xl)', border: '1.5px solid var(--accent)', background: 'linear-gradient(135deg, var(--accent-subtle), var(--bg-surface))' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
-            <div style={{
-              width: 48,
-              height: 48,
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--accent)',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}>
-              <Sparkles size={24} />
-            </div>
-            <div style={{ flex: 1 }}>
-              <h2 style={{ fontSize: '1.125rem', fontWeight: 800, marginBottom: 4 }}>
-                {t('patient.welcomeTitle')}
-              </h2>
-              <p className="body-sm text-secondary" style={{ marginBottom: 16, lineHeight: 1.6 }}>
-                {t('patient.welcomeSub')}
-              </p>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', marginBottom: 4 }}>
-                    {t('patient.welcomeStep1Title')}
-                  </div>
-                  <p className="caption text-muted">
-                    {t('patient.welcomeStep1Desc')} (<strong style={{ color: 'var(--text-primary)' }}>{formatPatientId(patientId)}</strong>)
-                  </p>
-                </div>
-
-                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', marginBottom: 4 }}>
-                    {t('patient.welcomeStep2Title')}
-                  </div>
-                  <p className="caption text-muted">
-                    {t('patient.welcomeStep2Desc')}
-                  </p>
-                </div>
-
-                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', marginBottom: 4 }}>
-                    {t('patient.welcomeStep3Title')}
-                  </div>
-                  <p className="caption text-muted">
-                    <Link to="/patient/ai-assistant" style={{ color: 'var(--accent)', fontWeight: 600 }}>{t('patient.aiAssistantBtn')}</Link> — {t('patient.welcomeStep3Desc')}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Active Medications & Record Mix Widgets */}
+      <div className="grid-2" style={{ gap: 'var(--sp-4)', marginBottom: 'var(--sp-6)' }}>
+        <ActiveMedicationsWidget
+          title={t('widgets.activeMedsTitle')}
+          prescription={dashboardData?.latestPrescription}
+          emptyLabel={t('widgets.noActiveMeds')}
+          actionLabel={t('widgets.explainRxAi')}
+        />
+        <BreakdownWidget
+          title={t('widgets.rxMixTitle')}
+          badge={`${(dashboardData?.stats?.prescriptions || 0) + (dashboardData?.stats?.reports || 0) + (dashboardData?.stats?.visits || 0)} ${t('widgets.recordsTotal')}`}
+          items={[
+            { label: t('patient.statRx'), value: dashboardData?.stats?.prescriptions || 0, color: 'var(--color-blue)' },
+            { label: t('patient.statReports'), value: dashboardData?.stats?.reports || 0, color: 'var(--color-purple)' },
+            { label: t('patient.statVisits'), value: dashboardData?.stats?.visits || 0, color: 'var(--color-teal)' },
+          ]}
+          action={{ to: '/patient/history', label: t('patient.viewFullTimeline') }}
+        />
+      </div>
 
       {/* 4. Latest Clinical Highlights Grid */}
       <div style={{ marginBottom: 'var(--sp-8)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--sp-4)' }}>
           <h2 className="section-title">{t('patient.highlightsTitle')}</h2>
-          <span className="caption">{t('patient.highlightsSub')}</span>
         </div>
 
         <div className="grid-3">
@@ -371,13 +330,23 @@ export function PatientDashboard() {
             </div>
 
             {dashboardData?.latestPrescription && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm w-full"
-                onClick={() => handleOpenHighlight('prescription', dashboardData.latestPrescription.id)}
-              >
-                {t('patient.viewRxDetails')} <ChevronRight size={14} />
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ flex: 1 }}
+                  onClick={() => handleOpenHighlight('prescription', dashboardData.latestPrescription.id)}
+                >
+                  {t('patient.viewRxDetails')} <ChevronRight size={14} />
+                </button>
+                <Link
+                  to={`/patient/ai-assistant?tab=prescription&rxId=${encodeURIComponent(dashboardData.latestPrescription.id)}`}
+                  className="btn btn-primary btn-sm"
+                  aria-label={t('widgets.explainRxAi')}
+                >
+                  <Sparkles size={13} /> AI
+                </Link>
+              </div>
             )}
           </div>
 
@@ -468,14 +437,9 @@ export function PatientDashboard() {
         {/* Timeline Column */}
         <div className="card" style={{ padding: 'var(--sp-6)', borderRadius: 'var(--radius-xl)' }}>
           <div className="timeline-header-wrap">
-            <div>
-              <h2 className="card-title" style={{ fontSize: '1.0625rem' }}>
-                {t('patient.recentHistoryTitle')}
-              </h2>
-              <p className="caption" style={{ marginTop: 2 }}>
-                {t('patient.recentHistorySub')}
-              </p>
-            </div>
+            <h2 className="card-title" style={{ fontSize: '1.0625rem' }}>
+              {t('patient.recentHistoryTitle')}
+            </h2>
             <Link to="/patient/history" className="btn btn-ghost btn-sm">
               {t('patient.viewFullTimeline')} <ArrowRight size={14} />
             </Link>
@@ -555,9 +519,9 @@ export function PatientDashboard() {
             )}
           </div>
 
-          {/* AI Health Assistant Box */}
+          {/* AI Health Assistant Widget */}
           <div className="card ai-card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
               <div className="ai-icon-wrap">
                 <Sparkles size={18} />
               </div>
@@ -571,17 +535,14 @@ export function PatientDashboard() {
               </div>
             </div>
 
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 12 }}>
-              {t('patient.aiDesc')}
-            </p>
-
-            <div className="ai-disclaimer-pill">
-              ⚠️ {t('patient.aiWarning')}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <Link to="/patient/ai-assistant" className="btn btn-primary btn-md w-full">
+                <Sparkles size={15} /> {t('patient.openAiBtn')}
+              </Link>
+              <Link to="/patient/ai-assistant?tab=prescription" className="btn btn-secondary btn-sm w-full">
+                <Pill size={14} /> {t('widgets.explainRxAi')}
+              </Link>
             </div>
-
-            <Link to="/patient/ai-assistant" className="btn btn-primary btn-md w-full">
-              <Sparkles size={15} /> {t('patient.openAiBtn')}
-            </Link>
           </div>
 
           {/* Connected Providers Summary */}

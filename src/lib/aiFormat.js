@@ -3,6 +3,54 @@
  * Converts markdown headings (## / ###), bullet lists, numbered lists, and
  * inline **bold** / `code` spans into structured objects for React rendering.
  */
+import { parseMedications } from './utils';
+
+export function formatPrescriptionForAi(presc) {
+  if (!presc) return '';
+  const meds = parseMedications(presc.medications);
+  const lines = [];
+
+  if (presc.diagnosis) lines.push(`Diagnosis: ${presc.diagnosis}`);
+  if (presc.doctor?.full_name) lines.push(`Doctor: ${presc.doctor.full_name}`);
+  if (presc.hospital?.name) lines.push(`Facility: ${presc.hospital.name}`);
+  if (presc.prescription_date) lines.push(`Date: ${presc.prescription_date}`);
+
+  if (meds.length > 0) {
+    lines.push('Medications:');
+    meds.forEach((m, idx) => {
+      const parts = [m.name, m.dosage, m.frequency, m.duration, m.instructions].filter(Boolean);
+      lines.push(`${idx + 1}. ${parts.join(' — ')}`);
+    });
+  } else if (presc.summary) {
+    lines.push(`Prescription Summary: ${presc.summary}`);
+  }
+
+  if (presc.clinical_notes) lines.push(`Clinical Notes: ${presc.clinical_notes}`);
+  if (presc.instructions) lines.push(`Advice / Instructions: ${presc.instructions}`);
+
+  return lines.join('\n').trim();
+}
+
+export function formatReportForAi(report) {
+  if (!report) return '';
+  const lines = [];
+  if (report.test_name) lines.push(`Test: ${report.test_name}`);
+  if (report.test_category) lines.push(`Category: ${report.test_category}`);
+  if (report.report_date) lines.push(`Date: ${report.report_date}`);
+
+  const structured = Array.isArray(report.test_results) ? report.test_results : [];
+  if (structured.length > 0) {
+    lines.push('Parameters:');
+    structured.forEach((r) => {
+      lines.push(`- ${r.parameter}: ${r.value || ''} ${r.unit || ''} (Ref: ${r.referenceRange || 'N/A'}, Flag: ${r.flag || 'Normal'})`.trim());
+    });
+  }
+
+  if (report.summary) lines.push(`Summary: ${report.summary}`);
+  if (report.doctor_notes) lines.push(`Remarks: ${report.doctor_notes}`);
+
+  return lines.join('\n').trim();
+}
 
 export function parseInlineTokens(text = '') {
   const tokens = [];

@@ -1,13 +1,23 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  Sparkles, Pill, FlaskConical, AlertTriangle, Search, BookOpen, Lock, Info, CheckCircle2,
+  Sparkles, Pill, FlaskConical, AlertTriangle, Search, BookOpen,
+  Lock, Info, CheckCircle2, Upload, X, FileText,
 } from 'lucide-react';
 import { aiService } from '../../services/aiService';
+import { patientService } from '../../services/patientService';
+import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { useToast } from '../../contexts/ToastContext';
+import { formatPrescriptionForAi, formatReportForAi } from '../../lib/aiFormat';
+import { formatDate } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/shadcn/Badge';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/shadcn/Tabs';
 import { AiResponseCard } from '../../components/ai/AiResponseCard';
+
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const ALLOWED_UPLOAD_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
 
 const sampleTerms = [
   {
@@ -59,13 +69,44 @@ const sampleReports = [
   },
 ];
 
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || '');
+      const base64 = res.includes(',') ? res.split(',')[1] : res;
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error('Failed to read selected file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function PatientAiAssistant() {
+  const { profile } = useAuth();
   const { language, t } = useLanguage();
-  const [selectedTool, setSelectedTool] = useState('term');
+  const { error: toastError } = useToast();
+  const [searchParams] = useSearchParams();
+
+  const initialTabParam = searchParams.get('tab');
+  const rxIdParam = searchParams.get('rxId');
+  const reportIdParam = searchParams.get('reportId');
+
+  const initialTool =
+    initialTabParam === 'prescription' || rxIdParam
+      ? 'prescription'
+      : initialTabParam === 'report' || reportIdParam
+        ? 'report'
+        : 'term';
+
+  const [selectedTool, setSelectedTool] = useState(initialTool);
   const [queryTerm, setQueryTerm] = useState('');
   const [termResult, setTermResult] = useState(null);
   const [inputText, setInputText] = useState('');
+  const [attachedFile, setAttachedFile] = useState(null);
   const [explanationOutput, setExplanationOutput] = useState(null);
+  const [savedPrescriptions, setSavedPrescriptions] = useState([]);
+  const [savedReports, setSavedReports] = useState([]);
   const [aiStatus, setAiStatus] = useState({
     source: null,
     model: null,
@@ -74,6 +115,82 @@ export function PatientAiAssistant() {
     errorReason: null,
   });
   const [loading, setLoading] = useState(false);
+
+  const fileInputRef = useRef(null);
+  const autoTriggeredRef = useRef(false);
+  const profileId = profile?.id;
+
+  const runExplanation = useCallback(async ({ action, text, fileData = null }) => {
+    setLoading(true);
+    setAiStatus({ source: null, model: null, disclaimer: null, isUnavailable: false, errorReason: null });
+    try {
+      const res = await aiService.explainMedicalContent({
+        action,
+        text,
+        fileData,
+        language,
+      });
+      setAiStatus({
+        source: res.source,
+        model: res.model || null,
+        disclaimer: res.disclaimer || null,
+        isUnavailable: Boolean(res.isUnavailable),
+        errorReason: res.errorReason || null,
+      });
+      setExplanationOutput(res.explanation);
+    } finally {
+      setLoading(false);
+    }
+  }, [language]);
+
+  useEffect(() => {
+    if (!profileId) return undefined;
+    let active = true;
+
+    async function loadVaultRecords() {
+      try {
+        const [rxRes, repRes] = await Promise.all([
+          patientService.getPrescriptions({ perPage: 8 }),
+          patientService.getDiagnosticReports({ perPage: 8 }),
+        ]);
+        if (!active) return;
+
+        const rxList = rxRes?.prescriptions || [];
+        const repList = repRes?.reports || [];
+        setSavedPrescriptions(rxList);
+        setSavedReports(repList);
+
+        if (!autoTriggeredRef.current) {
+          if (rxIdParam) {
+            autoTriggeredRef.current = true;
+            const match = rxList.find((r) => r.id === rxIdParam) || await patientService.getPrescriptionById(rxIdParam).catch(() => null);
+            const formatted = formatPrescriptionForAi(match);
+            if (formatted && active) {
+              setSelectedTool('prescription');
+              setInputText(formatted);
+              runExplanation({ action: 'explain_prescription', text: formatted });
+            }
+          } else if (reportIdParam) {
+            autoTriggeredRef.current = true;
+            const match = repList.find((r) => r.id === reportIdParam) || await patientService.getDiagnosticReportById(reportIdParam).catch(() => null);
+            const formatted = formatReportForAi(match);
+            if (formatted && active) {
+              setSelectedTool('report');
+              setInputText(formatted);
+              runExplanation({ action: 'explain_report', text: formatted });
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Could not load saved vault records for AI assistant:', err);
+      }
+    }
+
+    loadVaultRecords();
+    return () => {
+      active = false;
+    };
+  }, [profileId, rxIdParam, reportIdParam, runExplanation]);
 
   const handleLookupTerm = async (termObj) => {
     setQueryTerm(termObj.term);
@@ -131,24 +248,51 @@ export function PatientAiAssistant() {
     }
   };
 
-  const handleGenerateExplanation = async () => {
-    if (!inputText.trim()) return;
-    setLoading(true);
-    setAiStatus({ source: null, model: null, disclaimer: null, isUnavailable: false, errorReason: null });
-    try {
-      const action = selectedTool === 'prescription' ? 'explain_prescription' : 'explain_report';
-      const res = await aiService.explainMedicalContent({ action, text: inputText.trim(), language });
-      setAiStatus({
-        source: res.source,
-        model: res.model || null,
-        disclaimer: res.disclaimer || null,
-        isUnavailable: Boolean(res.isUnavailable),
-        errorReason: res.errorReason || null,
-      });
-      setExplanationOutput(res.explanation);
-    } finally {
-      setLoading(false);
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_UPLOAD_TYPES.includes(file.type) || file.size > MAX_UPLOAD_BYTES) {
+      toastError(t('ai.uploadError'));
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
     }
+
+    try {
+      const base64 = await fileToBase64(file);
+      setAttachedFile({
+        name: file.name,
+        mimeType: file.type,
+        sizeKb: Math.max(1, Math.round(file.size / 1024)),
+        base64,
+      });
+    } catch {
+      toastError(t('ai.uploadError'));
+    }
+  };
+
+  const handleGenerateExplanation = async () => {
+    if (!inputText.trim() && !attachedFile) return;
+    const action = selectedTool === 'prescription' ? 'explain_prescription' : 'explain_report';
+    await runExplanation({
+      action,
+      text: inputText.trim(),
+      fileData: attachedFile ? { mimeType: attachedFile.mimeType, base64: attachedFile.base64 } : null,
+    });
+  };
+
+  const handlePickSavedPrescription = async (presc) => {
+    const formatted = formatPrescriptionForAi(presc);
+    setAttachedFile(null);
+    setInputText(formatted);
+    await runExplanation({ action: 'explain_prescription', text: formatted });
+  };
+
+  const handlePickSavedReport = async (report) => {
+    const formatted = formatReportForAi(report);
+    setAttachedFile(null);
+    setInputText(formatted);
+    await runExplanation({ action: 'explain_report', text: formatted });
   };
 
   const activeSamples = selectedTool === 'prescription' ? samplePrescriptions : sampleReports;
@@ -277,6 +421,7 @@ export function PatientAiAssistant() {
           onValueChange={(val) => {
             setSelectedTool(val);
             setExplanationOutput(null);
+            setAttachedFile(null);
             setAiStatus({ source: null, model: null, disclaimer: null, isUnavailable: false, errorReason: null });
           }}
         >
@@ -328,7 +473,6 @@ export function PatientAiAssistant() {
             </Button>
           </form>
 
-          {/* Quick Clickable Suggestions */}
           <div style={{ marginBottom: 8 }}>
             <span className="label" style={{ display: 'block', marginBottom: 8 }}>
               {t('ai.commonTermsLabel')}
@@ -403,12 +547,131 @@ export function PatientAiAssistant() {
             </h3>
           </div>
 
-          <p style={{ fontSize: '0.84375rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+          {/* Real Vault Prescriptions / Reports Picker */}
+          {selectedTool === 'prescription' && savedPrescriptions.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <span className="label" style={{ display: 'block', marginBottom: 8 }}>
+                {t('ai.savedRxLabel')}
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {savedPrescriptions.map((rx) => (
+                  <button
+                    key={rx.id}
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => handlePickSavedPrescription(rx)}
+                    disabled={loading}
+                  >
+                    <Pill size={13} color="var(--color-blue)" />
+                    {rx.diagnosis || 'Prescription'} · {formatDate(rx.prescription_date)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {selectedTool === 'report' && savedReports.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <span className="label" style={{ display: 'block', marginBottom: 8 }}>
+                {t('ai.savedReportLabel')}
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {savedReports.map((rep) => (
+                  <button
+                    key={rep.id}
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '0.75rem' }}
+                    onClick={() => handlePickSavedReport(rep)}
+                    disabled={loading}
+                  >
+                    <FlaskConical size={13} color="var(--color-purple)" />
+                    {rep.test_name} · {formatDate(rep.report_date)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Upload Prescription Image or PDF Scanner */}
+          <div
+            style={{
+              padding: '12px 16px',
+              marginBottom: 14,
+              borderRadius: 'var(--radius-lg)',
+              backgroundColor: 'var(--md-surface-container-low)',
+              border: '1px dashed var(--border-strong)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+              <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {t('ai.uploadLabel')}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                {t('ai.uploadHint')}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                onChange={handleFileChange}
+                style={{ display: 'none' }}
+              />
+              {attachedFile ? (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '6px 12px',
+                    borderRadius: 'var(--radius-full)',
+                    backgroundColor: 'var(--accent-subtle)',
+                    color: 'var(--accent-text)',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                  }}
+                >
+                  <FileText size={14} />
+                  <span>{attachedFile.name} ({attachedFile.sizeKb} KB)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttachedFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
+                    aria-label={t('ai.removeFile')}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'inherit', padding: 0, display: 'flex' }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload size={14} /> {t('ai.uploadBtn')}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <p style={{ fontSize: '0.84375rem', color: 'var(--text-muted)', marginBottom: 10 }}>
             {t('ai.pasteSub')}
           </p>
 
           {/* Sample Prompt Chips */}
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             <span className="caption" style={{ fontWeight: 600 }}>{t('ai.sampleLabel')}:</span>
             {activeSamples.map((sample) => (
               <button
@@ -442,7 +705,7 @@ export function PatientAiAssistant() {
               onClick={handleGenerateExplanation}
               isLoading={loading}
               loadingLabel={t('ai.analyzingBtn')}
-              disabled={!inputText.trim()}
+              disabled={!inputText.trim() && !attachedFile}
             >
               {t('ai.generateBtn')}
             </Button>

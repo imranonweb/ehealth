@@ -12,6 +12,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { QuickActionCard } from '../../components/ui/QuickActionCard';
 import { QuickPatientLookup } from '../../components/dashboard/QuickPatientLookup';
+import { BreakdownWidget, GoalMeterWidget } from '../../components/dashboard/DashboardWidgets';
 import { Badge } from '../../components/ui/shadcn/Badge';
 
 export function DiagnosticsDashboard() {
@@ -45,6 +46,23 @@ export function DiagnosticsDashboard() {
 
   const orgName = profile?.full_name || 'Diagnostic Center';
 
+  const categoryCounts = reports.reduce((acc, rep) => {
+    const key = rep.test_category || 'General Lab';
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  const categoryPalette = ['var(--color-purple)', 'var(--color-blue)', 'var(--color-teal)', 'var(--color-warning)'];
+  const categoryItems = Object.entries(categoryCounts)
+    .slice(0, 4)
+    .map(([label, value], idx) => ({
+      label,
+      value,
+      color: categoryPalette[idx % categoryPalette.length],
+    }));
+  const monthlySharePct = stats.totalReports > 0
+    ? Math.round((stats.thisMonth / stats.totalReports) * 100)
+    : 0;
+
   const handleViewDetail = (r) => {
     setSelectedRecord({
       record_type: 'diagnostic_report',
@@ -63,7 +81,6 @@ export function DiagnosticsDashboard() {
           </Badge>
         )}
         title={orgName}
-        subtitle={t('diagDash.sub')}
       />
 
       {/* Quick Patient Health ID Lookup */}
@@ -73,27 +90,24 @@ export function DiagnosticsDashboard() {
         buttonLabel={t('diagDash.lookupBtn')}
       />
 
-      {/* Quick Actions — 3 workflows */}
+      {/* Quick Actions — 3 compact workflows */}
       <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <QuickActionCard
           to="/diagnostics/reports/new"
           icon={Upload}
           label={t('diagDash.quickUpload')}
-          description={t('diagDash.quickUploadDesc')}
           color="var(--color-purple)"
         />
         <QuickActionCard
           to="/diagnostics/patients"
           icon={Users}
           label={t('diagDash.quickPatientIndex')}
-          description={t('diagDash.quickPatientIndexDesc')}
           color="var(--color-blue)"
         />
         <QuickActionCard
           to="/diagnostics/reports"
           icon={FileCheck2}
           label={t('diagDash.quickAllReports')}
-          description={t('diagDash.quickAllReportsDesc')}
           color="var(--color-teal)"
         />
       </div>
@@ -128,6 +142,29 @@ export function DiagnosticsDashboard() {
         />
       </div>
 
+      {/* Diagnostics Operational Widgets */}
+      <div className="grid-2" style={{ gap: 'var(--sp-4)', marginBottom: 'var(--sp-5)' }}>
+        <GoalMeterWidget
+          title={t('widgets.labThroughputTitle')}
+          centerValue={`${monthlySharePct}%`}
+          centerLabel={t('widgets.monthLabel')}
+          progressPct={monthlySharePct}
+          tone="var(--color-purple)"
+          metrics={[
+            { label: t('widgets.todayLabel'), value: stats.todayReports },
+            { label: t('widgets.monthLabel'), value: stats.thisMonth },
+            { label: t('widgets.pendingLabel'), value: stats.pendingRequests },
+          ]}
+          action={{ to: '/diagnostics/patients', label: t('diagDash.quickPatientIndex') }}
+        />
+        <BreakdownWidget
+          title={t('widgets.labCategoriesTitle')}
+          badge={`${reports.length} ${t('diagDash.reportsBadge')}`}
+          items={categoryItems}
+          action={{ to: '/diagnostics/reports', label: t('diagDash.viewAll') }}
+        />
+      </div>
+
       {/* Recent Diagnostic Reports */}
       <div className="card" style={{ boxShadow: 'var(--shadow-sm)', borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}>
         <div style={{
@@ -140,20 +177,15 @@ export function DiagnosticsDashboard() {
           flexWrap: 'wrap',
           gap: 12,
         }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <h2 className="card-title" style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                {t('diagDash.recentTitle')}
-              </h2>
-              {reports.length > 0 && (
-                <span className="badge badge-purple" style={{ fontSize: '0.75rem', padding: '2px 10px' }}>
-                  {reports.length} {t('diagDash.reportsBadge')}
-                </span>
-              )}
-            </div>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-              {t('diagDash.recentSub')}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h2 className="card-title" style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+              {t('diagDash.recentTitle')}
+            </h2>
+            {reports.length > 0 && (
+              <span className="badge badge-purple" style={{ fontSize: '0.75rem', padding: '2px 10px' }}>
+                {reports.length} {t('diagDash.reportsBadge')}
+              </span>
+            )}
           </div>
           <Link to="/diagnostics/reports" className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             {t('diagDash.viewAll')} <ArrowRight size={14} />
