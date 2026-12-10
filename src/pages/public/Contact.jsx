@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Mail, MapPin, Send, CheckCircle2, ShieldCheck, Clock, Headphones } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { MapPin, Send, CheckCircle2, ShieldCheck, Clock, Headphones, MessageSquareText } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { validateRequired, validateEmail } from '../../lib/validators';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
@@ -10,11 +11,26 @@ import { Badge } from '../../components/ui/shadcn/Badge';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export function Contact() {
+  const { user, profile } = useAuth();
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedData, setSubmittedData] = useState(null);
   const [loading, setLoading] = useState(false);
   const { success, error: toastError } = useToast();
   const { t } = useLanguage();
+
+  useEffect(() => {
+    const prefillName = profile?.full_name || '';
+    const prefillEmail = profile?.email || user?.email || '';
+    if (!prefillName && !prefillEmail) return;
+
+    Promise.resolve().then(() => {
+      setForm((prev) => ({
+        ...prev,
+        name: prev.name || prefillName,
+        email: prev.email || prefillEmail,
+      }));
+    });
+  }, [profile?.full_name, profile?.email, user?.email]);
 
   const quickTopics = [
     t('contact.topic1'),
@@ -25,29 +41,39 @@ export function Contact() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const trimmedName = form.name.trim();
+    const trimmedEmail = form.email.trim();
+    const trimmedSubject = form.subject.trim();
+    const trimmedMessage = form.message.trim();
+
     const valErr =
-      validateRequired(form.name, t('contact.nameLabel')) ||
-      validateEmail(form.email) ||
-      validateRequired(form.subject, t('contact.subjectLabel')) ||
-      validateRequired(form.message, t('contact.messageLabel'));
+      validateRequired(trimmedName, t('contact.nameLabel')) ||
+      validateEmail(trimmedEmail) ||
+      validateRequired(trimmedSubject, t('contact.subjectLabel')) ||
+      validateRequired(trimmedMessage, t('contact.messageLabel'));
 
     if (valErr) {
       toastError(valErr);
       return;
     }
 
+    if (trimmedName.length < 2 || trimmedSubject.length < 2 || trimmedMessage.length < 5) {
+      toastError(t('contact.validationShort'));
+      return;
+    }
+
     setLoading(true);
     try {
       const { error } = await supabase.from('contact_inquiries').insert([{
-        name: form.name.trim(),
-        email: form.email.trim(),
-        subject: form.subject.trim(),
-        message: form.message.trim(),
+        name: trimmedName,
+        email: trimmedEmail,
+        subject: trimmedSubject,
+        message: trimmedMessage,
       }]);
 
       if (error) throw error;
 
-      setSubmitted(true);
+      setSubmittedData({ name: trimmedName, email: trimmedEmail, subject: trimmedSubject });
       success(t('contact.toastSuccess'));
     } catch (err) {
       console.error('Contact inquiry failed:', err);
@@ -137,18 +163,15 @@ export function Contact() {
                     backgroundColor: 'var(--color-blue-bg)', color: 'var(--color-blue)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
                   }}>
-                    <Mail size={20} />
+                    <MessageSquareText size={20} />
                   </div>
                   <div>
                     <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                       {t('contact.supportTitle')}
                     </h3>
-                    <a
-                      href="mailto:support@ehealth.org.bd"
-                      style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.875rem', textDecoration: 'none' }}
-                    >
-                      {t('contact.supportEmail')}
-                    </a>
+                    <span style={{ color: 'var(--accent)', fontWeight: 600, fontSize: '0.8125rem' }}>
+                      {t('contact.supportSub')}
+                    </span>
                   </div>
                 </div>
                 <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.55, margin: '0 0 12px' }}>
@@ -187,20 +210,40 @@ export function Contact() {
                 boxShadow: 'var(--shadow-md)',
               }}
             >
-              {submitted ? (
+              {submittedData ? (
                 <div style={{ textAlign: 'center', padding: '44px 12px' }}>
                   <CheckCircle2 size={52} color="var(--color-success)" style={{ margin: '0 auto 16px' }} />
                   <h3 className="h3" style={{ marginBottom: 8 }}>{t('contact.successTitle')}</h3>
-                  <p className="body-sm text-muted" style={{ marginBottom: 24, maxWidth: 360, margin: '0 auto 24px' }}>
+                  <p className="body-sm text-muted" style={{ maxWidth: 380, margin: '0 auto 16px' }}>
                     {t('contact.successDesc')}
                   </p>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-md"
-                    onClick={() => { setSubmitted(false); setForm({ name: '', email: '', subject: '', message: '' }); }}
-                  >
-                    {t('contact.sendAnother')}
-                  </button>
+                  <div style={{
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    gap: 4,
+                    padding: '10px 16px',
+                    borderRadius: 'var(--radius-lg)',
+                    backgroundColor: 'var(--md-surface-container-low)',
+                    border: '1px solid var(--border-default)',
+                    fontSize: '0.8125rem',
+                    color: 'var(--text-secondary)',
+                    marginBottom: 22,
+                  }}>
+                    <strong>{submittedData.subject}</strong>
+                    <span>{submittedData.name} · {submittedData.email}</span>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-md"
+                      onClick={() => {
+                        setSubmittedData(null);
+                        setForm((prev) => ({ ...prev, subject: '', message: '' }));
+                      }}
+                    >
+                      {t('contact.sendAnother')}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

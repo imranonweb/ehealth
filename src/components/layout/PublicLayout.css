@@ -7,9 +7,9 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background-color: var(--glass-bg, rgba(255, 255, 255, 0.84));
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border-subtle);
   transition: background-color var(--transition-normal),
               border-color var(--transition-normal),
@@ -22,9 +22,14 @@
   border-bottom-color: var(--border-default);
 }
 
+[data-theme="dark"] .public-header,
+html.dark .public-header {
+  background-color: rgba(7, 17, 15, 0.92);
+}
+
 [data-theme="dark"] .public-header.scrolled,
 html.dark .public-header.scrolled {
-  background-color: var(--glass-bg, rgba(18, 29, 27, 0.84));
+  background-color: rgba(7, 17, 15, 0.96);
 }
 
 .public-nav {
