@@ -18,6 +18,7 @@ import {
   formatPatientId,
 } from '../lib/utils';
 import { aiService } from '../services/aiService';
+import { parseAiSections, parseInlineTokens } from '../lib/aiFormat';
 import { appointmentService } from '../services/appointmentService';
 import { vitalsService } from '../services/vitalsService';
 import {
@@ -207,5 +208,35 @@ describe('appointmentService and vitalsService offline support', () => {
 
     const updated = await vitalsService.getPatientVitals('test-patient-vitals');
     expect(updated[0].systolic).toBe(116);
+  });
+});
+
+describe('aiFormat', () => {
+  it('parses markdown headings, bullet lists, and inline bold/code tokens', () => {
+    const sample = [
+      '### What It Means',
+      'Helps relax blood vessels cleanly.',
+      '',
+      '### Key Takeaways',
+      '- **Dose**: Take `1+0+0` each morning.',
+      '- **Caution**: Monitor readings daily.',
+    ].join('\n');
+
+    const sections = parseAiSections(sample);
+    expect(sections).toHaveLength(2);
+    expect(sections[0].heading).toBe('What It Means');
+    expect(sections[0].blocks[0].type).toBe('paragraph');
+    expect(sections[1].heading).toBe('Key Takeaways');
+    expect(sections[1].blocks[0].type).toBe('bullets');
+    expect(sections[1].blocks[0].items).toHaveLength(2);
+
+    const tokens = parseInlineTokens('Take **one** tablet (`5mg`) daily.');
+    expect(tokens).toEqual([
+      { type: 'text', value: 'Take ' },
+      { type: 'bold', value: 'one' },
+      { type: 'text', value: ' tablet (' },
+      { type: 'code', value: '5mg' },
+      { type: 'text', value: ') daily.' },
+    ]);
   });
 });

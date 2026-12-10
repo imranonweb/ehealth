@@ -1,5 +1,14 @@
-# Logs
-logs
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+.vercel/
+.turbo/
+
+# Logs & Diagnostics
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,19 +16,40 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# Environment Variables & Secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.local
 
-# Editor directories and files
+# Local Supabase CLI State
+supabase/.temp/
+supabase/.branches/
+
+# Local AI Agent Workspaces & Internal Audits
+.claude/
+.codex/
+.impeccable/
+.agent/
+.agents/
+docs/
+DESIGN.md
+PRODUCT.md
+
+# Academic / Presentation Artifacts & Unused Assets
+Poster_of_EHealth.png
+Project_Report(EHealth).pdf
+public/Mashuk.jpeg
+public/Sinthia.png
+public/icons.svg
+public/Ehealthlogo.png
+
+# Editor & OS Files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj

@@ -20,10 +20,30 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
 }
 
 function buildSystemInstruction(action: string, language: string): string {
-  const languageDirective =
-    language === 'bn'
-      ? 'Respond in clear, compassionate, everyday Bengali (Bangla) suitable for patients in Bangladesh, keeping unavoidable clinical abbreviations or drug names in brackets.'
-      : 'Respond in clear, compassionate, everyday English.';
+  const isBangla = language === 'bn';
+  const languageDirective = isBangla
+    ? 'Respond in clear, compassionate, everyday Bengali (Bangla) suitable for patients in Bangladesh, keeping unavoidable clinical abbreviations or drug names in parentheses.'
+    : 'Respond in clear, compassionate, everyday English.';
+
+  const sectionTemplate = isBangla
+    ? [
+        'Format every response strictly using these three markdown headings (with short bullet points using "- **শিরোনাম**: বিবরণ"):',
+        '### সহজ অর্থ',
+        '(2-3 concise sentences explaining the core meaning in everyday Bangla.)',
+        '### গুরুত্বপূর্ণ তথ্য',
+        '- **মূল বিষয়**: ... (3-4 short, easy-to-scan bullet points)',
+        '### চিকিৎসকের কাছে যা জানতে পারেন',
+        '- ... (2 practical follow-up questions to ask the doctor)',
+      ].join('\n')
+    : [
+        'Format every response strictly using these three markdown headings (with short bullet points using "- **Label**: explanation"):',
+        '### What It Means',
+        '(2-3 concise sentences explaining the core meaning in everyday language.)',
+        '### Key Takeaways',
+        '- **Point**: ... (3-4 short, easy-to-scan bullet points)',
+        '### Questions for Your Doctor',
+        '- ... (2 practical follow-up questions for the clinic visit)',
+      ].join('\n');
 
   const taskFocus =
     action === 'explain_prescription'
@@ -36,11 +56,12 @@ function buildSystemInstruction(action: string, language: string): string {
     'You are an educational healthcare assistant for E-Health Bangladesh.',
     taskFocus,
     languageDirective,
+    sectionTemplate,
     'Strict safety rules:',
     '1. Never diagnose a medical condition or claim a test result is definitively normal or abnormal without physician review.',
     '2. Never prescribe medications, change dosages, or advise stopping any prescribed treatment.',
-    '3. Keep the explanation concise (under 200 words), structured, and encourage verifying with the treating physician.',
-  ].join(' ');
+    '3. Keep total output under 230 words, calm, warm, and well-structured.',
+  ].join('\n\n');
 }
 
 serve(async (req) => {
