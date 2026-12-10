@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FlaskConical, Upload, Users, Eye, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { FlaskConical, Upload, Users, Eye, ArrowRight, CheckCircle2, Clock, FileCheck2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { diagnosticsService } from '../../services/diagnosticsService';
 import { formatDate, formatPatientId, getInitials, stringToColor } from '../../lib/utils';
 import { SkeletonTable } from '../../components/ui/Skeleton';
@@ -10,12 +11,15 @@ import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer'
 import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { QuickActionCard } from '../../components/ui/QuickActionCard';
+import { QuickPatientLookup } from '../../components/dashboard/QuickPatientLookup';
+import { Badge } from '../../components/ui/shadcn/Badge';
 
 export function DiagnosticsDashboard() {
   const { profile } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [reports, setReports] = useState([]);
-  const [stats, setStats] = useState({ totalReports: 0, thisMonth: 0 });
+  const [stats, setStats] = useState({ totalReports: 0, todayReports: 0, thisMonth: 0, pendingRequests: 0 });
   const [loading, setLoading] = useState(true);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -51,75 +55,108 @@ export function DiagnosticsDashboard() {
 
   return (
     <div className="dashboard-container">
-      {/* Header */}
       <PageHeader
+        badge={(
+          <Badge variant="sky">
+            <FlaskConical size={13} style={{ marginRight: 5 }} />
+            {t('diagDash.badge')}
+          </Badge>
+        )}
         title={orgName}
-        subtitle="Diagnostics Center &amp; Pathology Lab Portal"
+        subtitle={t('diagDash.sub')}
       />
 
-      {/* Quick Actions — 2 actions, so use grid-2 */}
-      <div className="grid-2" style={{ marginBottom: 'var(--sp-5)' }}>
+      {/* Quick Patient Health ID Lookup */}
+      <QuickPatientLookup
+        targetPath="/diagnostics/patients"
+        placeholder={t('diagDash.lookupPlaceholder')}
+        buttonLabel={t('diagDash.lookupBtn')}
+      />
+
+      {/* Quick Actions — 3 workflows */}
+      <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <QuickActionCard
           to="/diagnostics/reports/new"
           icon={Upload}
-          label="Upload Report"
-          description="Submit a new lab report"
+          label={t('diagDash.quickUpload')}
+          description={t('diagDash.quickUploadDesc')}
           color="var(--color-purple)"
         />
         <QuickActionCard
           to="/diagnostics/patients"
           icon={Users}
-          label="Patient Index"
-          description="Find a patient record"
+          label={t('diagDash.quickPatientIndex')}
+          description={t('diagDash.quickPatientIndexDesc')}
           color="var(--color-blue)"
+        />
+        <QuickActionCard
+          to="/diagnostics/reports"
+          icon={FileCheck2}
+          label={t('diagDash.quickAllReports')}
+          description={t('diagDash.quickAllReportsDesc')}
+          color="var(--color-teal)"
         />
       </div>
 
-      {/* Stats Ribbon */}
-      <div className="grid-2" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
+      {/* 4-Metric Stats Ribbon */}
+      <div className="grid-4" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <StatCard
           icon={FlaskConical}
-          label="Total Reports Issued"
+          label={t('diagDash.statTotal')}
           value={loading ? '…' : stats.totalReports}
           tone="purple"
+          to="/diagnostics/reports"
         />
         <StatCard
-          icon={FlaskConical}
-          label="Uploaded This Month"
-          value={loading ? '…' : stats.thisMonth}
+          icon={CheckCircle2}
+          label={t('diagDash.statToday')}
+          value={loading ? '…' : stats.todayReports}
           tone="teal"
+        />
+        <StatCard
+          icon={FileCheck2}
+          label={t('diagDash.statMonth')}
+          value={loading ? '…' : stats.thisMonth}
+          tone="blue"
+        />
+        <StatCard
+          icon={Clock}
+          label={t('diagDash.statPending')}
+          value={loading ? '…' : stats.pendingRequests}
+          tone="teal"
+          to="/diagnostics/patients"
         />
       </div>
 
       {/* Recent Diagnostic Reports */}
-      <div className="card" style={{ boxShadow: 'var(--shadow-sm)', border: '1px solid var(--border-default)' }}>
+      <div className="card" style={{ boxShadow: 'var(--shadow-sm)', borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '22px 28px',
+          padding: '20px 24px',
           borderBottom: '1px solid var(--border-default)',
           backgroundColor: 'var(--bg-surface)',
           flexWrap: 'wrap',
           gap: 12,
         }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <h2 className="card-title" style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Recent Lab Reports &amp; Diagnostic Studies
+                {t('diagDash.recentTitle')}
               </h2>
               {reports.length > 0 && (
-                <span className="badge badge-purple" style={{ fontSize: '0.75rem', padding: '2px 8px' }}>
-                  {reports.length} Reports
+                <span className="badge badge-purple" style={{ fontSize: '0.75rem', padding: '2px 10px' }}>
+                  {reports.length} {t('diagDash.reportsBadge')}
                 </span>
               )}
             </div>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 4, margin: '4px 0 0 0' }}>
-              Laboratory investigations, pathology tests, and imaging records uploaded to the centralized health timeline.
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              {t('diagDash.recentSub')}
             </p>
           </div>
           <Link to="/diagnostics/reports" className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            View All Reports <ArrowRight size={14} />
+            {t('diagDash.viewAll')} <ArrowRight size={14} />
           </Link>
         </div>
 
@@ -131,9 +168,9 @@ export function DiagnosticsDashboard() {
           <div style={{ padding: 'var(--sp-10) var(--sp-6)' }}>
             <EmptyState
               icon={FlaskConical}
-              title="No Reports Uploaded Yet"
-              description="Upload official laboratory reports and link them to patient medical IDs."
-              actionLabel="Upload First Report"
+              title={t('diagDash.emptyTitle')}
+              description={t('diagDash.emptyDesc')}
+              actionLabel={t('diagDash.emptyAction')}
               action={() => navigate('/diagnostics/reports/new')}
             />
           </div>
@@ -142,12 +179,12 @@ export function DiagnosticsDashboard() {
             <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead className="table-header">
                 <tr>
-                  <th className="table-head" style={{ padding: '14px 24px' }}>Patient</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Test Investigation</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Category</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Date Issued</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Status</th>
-                  <th className="table-head" style={{ textAlign: 'right', padding: '14px 24px' }}>Action</th>
+                  <th className="table-head" style={{ padding: '14px 24px' }}>{t('diagDash.colPatient')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('diagDash.colTest')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('diagDash.colCategory')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('diagDash.colDate')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('diagDash.colStatus')}</th>
+                  <th className="table-head" style={{ textAlign: 'right', padding: '14px 24px' }}>{t('diagDash.colAction')}</th>
                 </tr>
               </thead>
               <tbody className="table-body">
@@ -157,7 +194,6 @@ export function DiagnosticsDashboard() {
 
                   return (
                     <tr key={r.id} className="table-row" style={{ transition: 'background-color 0.15s ease' }}>
-                      {/* Patient Info with Avatar */}
                       <td className="table-cell" style={{ padding: '18px 24px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                           <div style={{
@@ -205,7 +241,6 @@ export function DiagnosticsDashboard() {
                         </div>
                       </td>
 
-                      {/* Test Name */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9375rem' }}>
                           {r.test_name}
@@ -217,7 +252,6 @@ export function DiagnosticsDashboard() {
                         )}
                       </td>
 
-                      {/* Category Badge */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{
                           display: 'inline-flex',
@@ -235,14 +269,12 @@ export function DiagnosticsDashboard() {
                         </div>
                       </td>
 
-                      {/* Date */}
                       <td className="table-cell" style={{ padding: '18px 20px', whiteSpace: 'nowrap' }}>
                         <div style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', fontWeight: 500 }}>
                           {formatDate(r.report_date)}
                         </div>
                       </td>
 
-                      {/* Status */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{
                           display: 'inline-flex',
@@ -256,11 +288,10 @@ export function DiagnosticsDashboard() {
                           color: 'var(--color-success)',
                         }}>
                           <CheckCircle2 size={12} />
-                          <span>Uploaded</span>
+                          <span>{t('diagDash.statusUploaded')}</span>
                         </div>
                       </td>
 
-                      {/* Action */}
                       <td className="table-cell" style={{ textAlign: 'right', padding: '18px 24px' }}>
                         <button
                           type="button"
@@ -268,7 +299,7 @@ export function DiagnosticsDashboard() {
                           onClick={() => handleViewDetail(r)}
                           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
                         >
-                          <Eye size={14} /> View
+                          <Eye size={14} /> {t('diagDash.viewBtn')}
                         </button>
                       </td>
                     </tr>
@@ -280,7 +311,6 @@ export function DiagnosticsDashboard() {
         )}
       </div>
 
-      {/* Record Detail Drawer */}
       <RecordDetailDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}

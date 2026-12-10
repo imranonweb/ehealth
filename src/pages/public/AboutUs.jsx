@@ -1,131 +1,71 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Database, Lock } from 'lucide-react';
+import {
+  ShieldCheck, Database, Lock, HeartPulse,
+  Stethoscope, FlaskConical, Building2, ArrowRight, CheckCircle2,
+} from 'lucide-react';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PublicFooter } from '../../components/layout/PublicFooter';
+import { Badge } from '../../components/ui/shadcn/Badge';
 import { useLanguage } from '../../contexts/LanguageContext';
 
-/* ─── team data ──────────────────────────────────────────────────────────── */
-const team = [
-  {
-    name: 'Md. Al Imran Emon',
-    role: 'Lead Developer & Systems Architect',
-    img: 'https://avatars.githubusercontent.com/u/138112368?v=4',
-    initials: 'AE',
-    avatarColor: 'avatar-teal',
-    description:
-      'Architected the core PostgreSQL Row-Level Security (RLS) governance engine, private storage encryption pipeline, and medical record aggregation.',
-    badges: ['PostgreSQL RLS', 'System Architecture', 'API Security'],
-  },
-  {
-    name: 'Mashuk Rahman',
-    role: 'Frontend Developer',
-    img: '/Mashuk.jpeg',
-    initials: 'MR',
-    avatarColor: 'avatar-blue',
-    description:
-      'Engineered the physician prescribing workspace, responsive clinical drawer components, client-side state management, and timeline rendering.',
-    badges: ['React 19', 'Clinical UI', 'Performance'],
-    imgStyle: {},
-  },
-  {
-    name: 'Sinthia Akter',
-    role: 'UI/UX Designer',
-    img: '/Sinthia.png',
-    initials: 'SA',
-    avatarColor: 'avatar-purple',
-    description:
-      'Formulated the design system tokens, clinical typography hierarchy, dark/light theme dynamics, and frictionless healthcare UX flows.',
-    badges: ['UI/UX Design', 'Design Systems', 'Accessibility'],
-    imgStyle: { objectPosition: 'center 8%', transform: 'scale(1.45) translateY(6%)' },
-  },
-];
-
-/* ─── reusable team card ─────────────────────────────────────────────────── */
-function TeamCard({ member }) {
-  return (
-    <div className="card card-hover" style={{
-      padding: 'clamp(24px, 4vw, 36px) clamp(16px, 3vw, 28px)',
-      textAlign: 'center',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-    }}>
-      {/* Avatar container */}
-      <div style={{
-        position: 'relative',
-        marginBottom: 18,
-        width: 88,
-        height: 88,
-        borderRadius: '50%',
-        overflow: 'hidden',
-        border: '3px solid var(--accent)',
-        boxShadow: '0 6px 20px rgba(0,0,0,0.15)',
-        flexShrink: 0,
-      }}>
-        <img
-          src={member.img}
-          alt={member.name}
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center top',
-            ...(member.imgStyle || {}),
-          }}
-          onError={(e) => {
-            e.target.style.display = 'none';
-            e.target.nextSibling.style.display = 'flex';
-          }}
-        />
-        {/* Fallback initials avatar */}
-        <div
-          className={`avatar ${member.avatarColor}`}
-          style={{ display: 'none', width: '100%', height: '100%', fontSize: '1.5rem', borderRadius: '50%' }}
-        >
-          {member.initials}
-        </div>
-      </div>
-
-      {/* Name */}
-      <h3 style={{
-        fontSize: 'clamp(1rem, 2.5vw, 1.1875rem)',
-        fontWeight: 800,
-        color: 'var(--text-primary)',
-        marginBottom: 4,
-      }}>
-        {member.name}
-      </h3>
-
-      {/* Role */}
-      <div style={{
-        fontSize: '0.8125rem',
-        fontWeight: 600,
-        color: 'var(--accent)',
-        textTransform: 'uppercase',
-        letterSpacing: '0.04em',
-        marginBottom: 12,
-      }}>
-        {member.role}
-      </div>
-
-      {/* Description */}
-      <p className="body-sm" style={{ color: 'var(--text-secondary)', marginBottom: 16, lineHeight: 1.6 }}>
-        {member.description}
-      </p>
-
-      {/* Skill badges */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 'auto' }}>
-        {member.badges.map((b) => (
-          <span key={b} className="badge">{b}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ─── page ───────────────────────────────────────────────────────────────── */
 export function AboutUs() {
   const { t } = useLanguage();
+
+  const pillars = [
+    {
+      icon: Lock,
+      title: t('about.pillar1Title'),
+      desc: t('about.pillar1Desc'),
+      bg: 'var(--accent-subtle)',
+      color: 'var(--accent)',
+    },
+    {
+      icon: Database,
+      title: t('about.pillar2Title'),
+      desc: t('about.pillar2Desc'),
+      bg: 'var(--color-blue-bg)',
+      color: 'var(--color-blue)',
+    },
+    {
+      icon: ShieldCheck,
+      title: t('about.pillar3Title'),
+      desc: t('about.pillar3Desc'),
+      bg: 'var(--color-purple-bg)',
+      color: 'var(--color-purple)',
+    },
+  ];
+
+  const portals = [
+    {
+      icon: HeartPulse,
+      title: t('about.portalPatientTitle'),
+      desc: t('about.portalPatientDesc'),
+      badge: 'emerald',
+      roleTag: t('role.patient'),
+    },
+    {
+      icon: Stethoscope,
+      title: t('about.portalDoctorTitle'),
+      desc: t('about.portalDoctorDesc'),
+      badge: 'sky',
+      roleTag: t('role.doctor'),
+    },
+    {
+      icon: FlaskConical,
+      title: t('about.portalDiagTitle'),
+      desc: t('about.portalDiagDesc'),
+      badge: 'amber',
+      roleTag: t('role.diagnostics'),
+    },
+    {
+      icon: Building2,
+      title: t('about.portalHospTitle'),
+      desc: t('about.portalHospDesc'),
+      badge: 'coral',
+      roleTag: t('role.hospital'),
+    },
+  ];
+
   return (
     <div style={{
       minHeight: '100dvh',
@@ -138,152 +78,216 @@ export function AboutUs() {
       <PublicNavbar />
 
       <main style={{ flex: 1 }}>
-
         {/* ── Mission Hero ─────────────────────────────────────────────── */}
         <section style={{
-          padding: 'clamp(48px, 8vw, 96px) 0 clamp(36px, 6vw, 72px)',
+          padding: 'clamp(52px, 8vw, 96px) 0 clamp(40px, 6vw, 72px)',
           borderBottom: '1px solid var(--border-default)',
-          backgroundColor: 'var(--bg-surface)',
+          background: 'radial-gradient(circle at 20% 15%, rgba(5, 150, 105, 0.11), transparent 45%), radial-gradient(circle at 82% 20%, rgba(2, 132, 199, 0.08), transparent 42%), var(--bg-surface)',
         }}>
-          <div className="container" style={{ textAlign: 'center', maxWidth: 840 }}>
-            <span className="label" style={{ color: 'var(--accent)' }}>{t('about.eyebrow')}</span>
+          <div className="container" style={{ textAlign: 'center', maxWidth: 860 }}>
+            <Badge variant="emerald" style={{ marginBottom: 16 }}>
+              <ShieldCheck size={13} style={{ marginRight: 6 }} />
+              {t('about.eyebrow')}
+            </Badge>
+
             <h1 className="h1" style={{
-              margin: '14px 0 20px',
-              fontSize: 'clamp(1.75rem, 4vw, 2.75rem)',
+              margin: '0 0 20px',
+              fontSize: 'clamp(1.9rem, 4.2vw, 3rem)',
               letterSpacing: '-0.035em',
+              lineHeight: 1.15,
             }}>
               {t('about.titleTop')}<br />
-              <span style={{ color: 'var(--accent)' }}>{t('about.titleHighlight')}</span>
+              <span style={{
+                background: 'linear-gradient(125deg, var(--accent), #0284C7)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}>
+                {t('about.titleHighlight')}
+              </span>
             </h1>
+
             <p className="body-lg" style={{
               color: 'var(--text-secondary)',
-              margin: '0 auto',
+              margin: '0 auto 28px',
               maxWidth: 680,
               lineHeight: 1.7,
             }}>
               {t('about.lead')}
             </p>
-          </div>
-        </section>
 
-        {/* ── Pillars / Values ─────────────────────────────────────────── */}
-        <section style={{
-          padding: 'clamp(44px, 6vw, 80px) 0',
-          borderBottom: '1px solid var(--border-default)',
-        }}>
-          <div className="container">
-            <div className="grid-3" style={{ gap: 'clamp(14px, 2.5vw, 24px)' }}>
-
-              <div className="card" style={{ padding: 'clamp(20px, 3.5vw, 28px) clamp(16px, 3vw, 24px)' }}>
-                <div style={{
-                  width: 44, height: 44, borderRadius: 'var(--radius-md)',
-                  background: 'var(--accent-subtle)', color: 'var(--accent)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14,
-                }}>
-                  <Lock size={22} />
-                </div>
-                <h3 className="h3" style={{ marginBottom: 8 }}>Patient Privacy First</h3>
-                <p className="body-sm">
-                  We believe health data belongs solely to the individual. No healthcare provider or third
-                  party can view records without explicit relationship authorisation.
-                </p>
-              </div>
-
-              <div className="card" style={{ padding: 'clamp(20px, 3.5vw, 28px) clamp(16px, 3vw, 24px)' }}>
-                <div style={{
-                  width: 44, height: 44, borderRadius: 'var(--radius-md)',
-                  background: 'var(--color-blue-bg)', color: 'var(--color-blue)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14,
-                }}>
-                  <Database size={22} />
-                </div>
-                <h3 className="h3" style={{ marginBottom: 8 }}>Cryptographic Provenance</h3>
-                <p className="body-sm">
-                  Every uploaded report and issued prescription maintains an unalterable audit trail,
-                  preserving clinical integrity and eliminating document forgery.
-                </p>
-              </div>
-
-              <div className="card" style={{ padding: 'clamp(20px, 3.5vw, 28px) clamp(16px, 3vw, 24px)' }}>
-                <div style={{
-                  width: 44, height: 44, borderRadius: 'var(--radius-md)',
-                  background: 'var(--color-purple-bg)', color: 'var(--color-purple)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14,
-                }}>
-                  <ShieldCheck size={22} />
-                </div>
-                <h3 className="h3" style={{ marginBottom: 8 }}>Clinical Reliability</h3>
-                <p className="body-sm">
-                  Tailored specifically to the realities of healthcare in Bangladesh, supporting instant
-                  emergency lookups, offline-friendly PDF backups, and multi-facility synchronisation.
-                </p>
-              </div>
-
+            <div style={{
+              display: 'flex',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}>
+              <Badge variant="outline">
+                <CheckCircle2 size={13} color="var(--accent)" style={{ marginRight: 5 }} />
+                {t('about.chipRls')}
+              </Badge>
+              <Badge variant="outline">
+                <CheckCircle2 size={13} color="var(--accent)" style={{ marginRight: 5 }} />
+                {t('about.chipConsent')}
+              </Badge>
+              <Badge variant="outline">
+                <CheckCircle2 size={13} color="var(--accent)" style={{ marginRight: 5 }} />
+                {t('about.chipBilingual')}
+              </Badge>
             </div>
           </div>
         </section>
 
-        {/* ── Engineering Team ─────────────────────────────────────────── */}
+        {/* ── Core Architecture Pillars ────────────────────────────────── */}
         <section style={{
-          padding: 'clamp(48px, 8vw, 96px) 0',
+          padding: 'clamp(48px, 6vw, 84px) 0',
+          borderBottom: '1px solid var(--border-default)',
+        }}>
+          <div className="container">
+            <div style={{ textAlign: 'center', marginBottom: 'clamp(28px, 4vw, 44px)' }}>
+              <span className="label" style={{ color: 'var(--accent)' }}>{t('about.pillarsEyebrow')}</span>
+              <h2 className="h2" style={{ fontSize: 'clamp(1.5rem, 3.4vw, 2.05rem)', marginTop: 8 }}>
+                {t('about.pillarsTitle')}
+              </h2>
+            </div>
+
+            <div className="grid-3" style={{ gap: 'clamp(16px, 2.5vw, 24px)' }}>
+              {pillars.map((pillar) => {
+                const Icon = pillar.icon;
+                return (
+                  <div
+                    key={pillar.title}
+                    className="card"
+                    style={{
+                      padding: 'clamp(22px, 3.5vw, 30px)',
+                      borderRadius: 'var(--radius-xl)',
+                      backgroundColor: 'var(--md-surface-container-low)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12,
+                    }}
+                  >
+                    <div style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 'var(--radius-lg)',
+                      background: pillar.bg,
+                      color: pillar.color,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                      <Icon size={23} />
+                    </div>
+                    <h3 className="h3" style={{ margin: 0 }}>{pillar.title}</h3>
+                    <p className="body-sm" style={{ color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>
+                      {pillar.desc}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Connected 4-Portal Ecosystem ─────────────────────────────── */}
+        <section style={{
+          padding: 'clamp(48px, 7vw, 88px) 0',
           backgroundColor: 'var(--bg-surface)',
           borderBottom: '1px solid var(--border-default)',
         }}>
           <div className="container">
-
-            {/* Section heading */}
-            <div style={{ textAlign: 'center', marginBottom: 'clamp(32px, 5vw, 52px)' }}>
-              <span className="label" style={{ color: 'var(--accent)' }}>{t('about.teamEyebrow')}</span>
-              <h2 className="h2" style={{
-                fontSize: 'clamp(1.5rem, 3.5vw, 2rem)',
-                margin: '10px 0 12px',
-              }}>
-                {t('about.teamTitle')}
+            <div style={{ textAlign: 'center', marginBottom: 'clamp(28px, 5vw, 48px)' }}>
+              <span className="label" style={{ color: 'var(--accent)' }}>{t('about.ecosystemEyebrow')}</span>
+              <h2 className="h2" style={{ fontSize: 'clamp(1.5rem, 3.5vw, 2.1rem)', margin: '10px 0 12px' }}>
+                {t('about.ecosystemTitle')}
               </h2>
-              <p className="body" style={{ color: 'var(--text-secondary)', maxWidth: 520, margin: '0 auto' }}>
-                The core developers and designers building the E-Health platform.
+              <p className="body" style={{ color: 'var(--text-secondary)', maxWidth: 620, margin: '0 auto' }}>
+                {t('about.ecosystemSub')}
               </p>
             </div>
 
-            {/* Team cards — 3-col desktop, 2-col tablet, 1-col mobile */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
-              gap: 'clamp(16px, 2.5vw, 28px)',
-            }}>
-              {team.map((m) => <TeamCard key={m.name} member={m} />)}
+            <div className="grid-2" style={{ gap: 'clamp(16px, 2.5vw, 24px)' }}>
+              {portals.map((portal) => {
+                const Icon = portal.icon;
+                return (
+                  <div
+                    key={portal.title}
+                    className="card card-hover"
+                    style={{
+                      padding: 'clamp(22px, 3.5vw, 28px)',
+                      borderRadius: 'var(--radius-xl)',
+                      backgroundColor: 'var(--md-surface-container-low)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 16,
+                    }}
+                  >
+                    <div style={{
+                      width: 46,
+                      height: 46,
+                      borderRadius: 'var(--radius-lg)',
+                      backgroundColor: 'var(--accent-subtle)',
+                      color: 'var(--accent)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}>
+                      <Icon size={22} />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <Badge variant={portal.badge} style={{ marginBottom: 8 }}>
+                        {portal.roleTag}
+                      </Badge>
+                      <h3 className="h3" style={{ fontSize: '1.0625rem', marginBottom: 6 }}>
+                        {portal.title}
+                      </h3>
+                      <p className="body-sm" style={{ color: 'var(--text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                        {portal.desc}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-
           </div>
         </section>
 
-        {/* ── CTA ──────────────────────────────────────────────────────── */}
-        <section style={{ padding: 'clamp(40px, 6vw, 72px) 0' }}>
+        {/* ── Institutional CTA ────────────────────────────────────────── */}
+        <section style={{ padding: 'clamp(44px, 6vw, 76px) 0' }}>
           <div className="container">
             <div style={{
-              background: 'linear-gradient(135deg, rgba(13,148,136,0.1), rgba(37,99,235,0.07))',
-              border: '1.5px solid var(--accent)',
+              background: 'linear-gradient(135deg, rgba(5,150,105,0.12), rgba(2,132,199,0.08))',
+              border: '1.5px solid rgba(5,150,105,0.35)',
               borderRadius: 'var(--radius-xl)',
-              padding: 'clamp(28px, 5vw, 52px) clamp(20px, 4vw, 48px)',
+              padding: 'clamp(30px, 5vw, 56px) clamp(20px, 4vw, 48px)',
               textAlign: 'center',
             }}>
               <h2 className="h2" style={{
                 fontSize: 'clamp(1.375rem, 3vw, 2rem)',
                 marginBottom: 12,
               }}>
-                Want to integrate with E-Health?
+                {t('about.ctaTitle')}
               </h2>
-              <p className="body" style={{ color: 'var(--text-secondary)', marginBottom: 24, maxWidth: 520, margin: '0 auto 28px' }}>
-                Reach out to the engineering team for institutional integration, API access, or technical partnership.
+              <p className="body" style={{
+                color: 'var(--text-secondary)',
+                maxWidth: 560,
+                margin: '0 auto 28px',
+                lineHeight: 1.65,
+              }}>
+                {t('about.ctaDesc')}
               </p>
               <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-                <Link to="/contact" className="btn btn-primary btn-lg">Contact the Team</Link>
-                <Link to="/register" className="btn btn-secondary btn-lg">Get Started Free</Link>
+                <Link to="/contact" className="btn btn-primary btn-lg">
+                  {t('about.ctaContact')} <ArrowRight size={16} />
+                </Link>
+                <Link to="/register" className="btn btn-secondary btn-lg">
+                  {t('about.ctaStart')}
+                </Link>
               </div>
             </div>
           </div>
         </section>
-
       </main>
 
       <PublicFooter />

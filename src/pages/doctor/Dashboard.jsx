@@ -2,9 +2,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Users, Pill, Plus, Search, FileText, ArrowRight,
-  AlertCircle, RefreshCw, Eye, Building2, FlaskConical
+  AlertCircle, RefreshCw, Eye, Building2, FlaskConical, Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { doctorService } from '../../services/doctorService';
 import { formatDate, getInitials, formatPatientId, stringToColor } from '../../lib/utils';
 import { SkeletonTable } from '../../components/ui/Skeleton';
@@ -13,10 +14,13 @@ import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer'
 import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { QuickActionCard } from '../../components/ui/QuickActionCard';
+import { QuickPatientLookup } from '../../components/dashboard/QuickPatientLookup';
+import { Badge } from '../../components/ui/shadcn/Badge';
 import './DoctorDashboard.css';
 
 export function DoctorDashboard() {
   const { profile } = useAuth();
+  const { t } = useLanguage();
   const [data, setData] = useState({
     patientCount: 0,
     prescriptionCount: 0,
@@ -41,11 +45,11 @@ export function DoctorDashboard() {
       setData(res);
     } catch (err) {
       console.error('Doctor dashboard load failed:', err);
-      setError('Unable to load dashboard data. Please try again.');
+      setError(t('doctorDash.errorMsg'));
     } finally {
       setLoading(false);
     }
-  }, [profileId]);
+  }, [profileId, t]);
 
   useEffect(() => {
     Promise.resolve().then(() => {
@@ -56,12 +60,11 @@ export function DoctorDashboard() {
   const doctorName = profile?.full_name?.replace(/^(Dr\.\s*|Dr\s+)/i, '') || 'Practitioner';
   const specialization = profile?.doctor_profile?.specialization || 'Clinical Specialist';
 
-  // Greeting based on time of day
-  const getGreeting = () => {
+  const getLocalizedGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
+    if (hour < 12) return t('patient.greetMorning');
+    if (hour < 17) return t('patient.greetAfternoon');
+    return t('patient.greetEvening');
   };
 
   const handleOpenDetail = (record) => {
@@ -71,47 +74,72 @@ export function DoctorDashboard() {
 
   return (
     <div className="dashboard-container doctor-dashboard">
-      {/* Header */}
       <PageHeader
-        title={`${getGreeting()}, Dr. ${doctorName}`}
-        subtitle="Manage your patients and access their healthcare records securely."
+        badge={(
+          <Badge variant="emerald">
+            <Stethoscope size={13} style={{ marginRight: 5 }} />
+            {t('doctorDash.badge')} · {specialization}
+          </Badge>
+        )}
+        title={`${getLocalizedGreeting()}, Dr. ${doctorName}`}
+        subtitle={t('doctorDash.sub')}
       />
 
-      {/* Quick Actions — 2 actions, so use grid-2 */}
-      <div className="grid-2" style={{ marginBottom: 'var(--sp-5)' }}>
+      {/* Fast Patient Health ID / Name Lookup */}
+      <QuickPatientLookup
+        targetPath="/doctor/patients"
+        placeholder={t('doctorDash.lookupPlaceholder')}
+        buttonLabel={t('doctorDash.lookupBtn')}
+      />
+
+      {/* Quick Actions — 3 clinical workflows */}
+      <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <QuickActionCard
           to="/doctor/prescriptions/new"
           icon={Plus}
-          label="New Prescription"
-          description="Write a new e-prescription"
+          label={t('doctorDash.quickNewRx')}
+          description={t('doctorDash.quickNewRxDesc')}
           color="var(--color-blue)"
         />
         <QuickActionCard
           to="/doctor/patients"
           icon={Search}
-          label="Find Patient"
-          description="Search patient directory"
+          label={t('doctorDash.quickFindPatient')}
+          description={t('doctorDash.quickFindPatientDesc')}
           color="var(--color-teal)"
+        />
+        <QuickActionCard
+          to="/doctor/prescriptions"
+          icon={Pill}
+          label={t('doctorDash.quickIssuedRx')}
+          description={t('doctorDash.quickIssuedRxDesc')}
+          color="var(--color-purple)"
         />
       </div>
 
       {/* Error state */}
       {error && (
-        <div className="card" style={{
-          padding: 'var(--sp-4)',
-          marginBottom: 'var(--sp-6)',
-          backgroundColor: 'var(--color-danger-bg)',
-          borderColor: 'var(--color-danger)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+        <div
+          className="card"
+          style={{
+            padding: 'var(--sp-4)',
+            marginBottom: 'var(--sp-6)',
+            backgroundColor: 'var(--color-danger-bg)',
+            borderColor: 'var(--color-danger)',
+            borderRadius: 'var(--radius-xl)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--color-danger)' }}>
             <AlertCircle size={18} />
             <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{error}</span>
           </div>
           <button type="button" onClick={loadDashboard} className="btn btn-secondary btn-sm">
-            <RefreshCw size={14} /> Try again
+            <RefreshCw size={14} /> {t('doctorDash.retryBtn')}
           </button>
         </div>
       )}
@@ -120,35 +148,35 @@ export function DoctorDashboard() {
       <div className="grid-4" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <StatCard
           icon={Users}
-          label="My Patients"
+          label={t('doctorDash.statPatients')}
           value={loading ? '…' : data.patientCount}
           tone="teal"
           to="/doctor/patients"
         />
         <StatCard
           icon={Pill}
-          label="Prescriptions"
+          label={t('doctorDash.statRx')}
           value={loading ? '…' : data.prescriptionCount}
           tone="blue"
           to="/doctor/prescriptions"
         />
         <StatCard
           icon={FlaskConical}
-          label="Diagnostic Reports"
+          label={t('doctorDash.statReports')}
           value={loading ? '…' : data.reportCount}
           tone="purple"
           to="/doctor/reports"
         />
         <StatCard
           icon={Building2}
-          label="Hospital Records"
+          label={t('doctorDash.statHospital')}
           value={loading ? '…' : data.visitCount}
           tone="teal"
         />
       </div>
 
       {/* Recent Patient Activity */}
-      <div className="card" style={{ boxShadow: 'var(--shadow-sm)' }}>
+      <div className="card" style={{ boxShadow: 'var(--shadow-sm)', borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -156,17 +184,19 @@ export function DoctorDashboard() {
           padding: '20px 24px',
           borderBottom: '1px solid var(--border-default)',
           backgroundColor: 'var(--bg-surface)',
+          flexWrap: 'wrap',
+          gap: 12,
         }}>
           <div>
             <h2 className="card-title" style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0 }}>
-              Recent Patient Activity
+              {t('doctorDash.recentTitle')}
             </h2>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 4, margin: 0 }}>
-              Recent clinical records from patients you are authorized to access.
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              {t('doctorDash.recentSub')}
             </p>
           </div>
-          <Link to="/doctor/patients" className="btn btn-ghost btn-sm">
-            View All Patients <ArrowRight size={14} />
+          <Link to="/doctor/patients" className="btn btn-secondary btn-sm">
+            {t('doctorDash.viewAllPatients')} <ArrowRight size={14} />
           </Link>
         </div>
 
@@ -178,9 +208,9 @@ export function DoctorDashboard() {
           <div style={{ padding: 'var(--sp-8) var(--sp-6)' }}>
             <EmptyState
               icon={FileText}
-              title="No Recent Patient Activity"
-              description="Clinical events from authorized patients will appear here."
-              actionLabel="View Patients"
+              title={t('doctorDash.emptyTitle')}
+              description={t('doctorDash.emptyDesc')}
+              actionLabel={t('doctorDash.emptyAction')}
               action={() => navigate('/doctor/patients')}
             />
           </div>
@@ -189,12 +219,12 @@ export function DoctorDashboard() {
             <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead className="table-header">
                 <tr>
-                  <th className="table-head" style={{ padding: '14px 24px' }}>Patient</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Record Type</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Record Summary</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Context / Facility</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Date</th>
-                  <th className="table-head" style={{ textAlign: 'right', padding: '14px 24px' }}>Actions</th>
+                  <th className="table-head" style={{ padding: '14px 24px' }}>{t('doctorDash.colPatient')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('doctorDash.colType')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('doctorDash.colSummary')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('doctorDash.colContext')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('doctorDash.colDate')}</th>
+                  <th className="table-head" style={{ textAlign: 'right', padding: '14px 24px' }}>{t('doctorDash.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="table-body">
@@ -203,7 +233,11 @@ export function DoctorDashboard() {
                   const isDiag = rec.record_type === 'diagnostic_report';
 
                   const badgeClass = isPresc ? 'badge-blue' : isDiag ? 'badge-purple' : 'badge-primary';
-                  const typeLabel = isPresc ? 'Prescription' : isDiag ? 'Diagnostic Report' : 'Hospital Visit';
+                  const typeLabel = isPresc
+                    ? t('doctorDash.typeRx')
+                    : isDiag
+                      ? t('doctorDash.typeLab')
+                      : t('doctorDash.typeVisit');
                   const TypeIcon = isPresc ? Pill : isDiag ? FlaskConical : Building2;
                   const providerContext = rec.organization_name || rec.provider_name || specialization;
                   const patientName = rec.patient?.full_name || 'Authorized Patient';
@@ -212,7 +246,6 @@ export function DoctorDashboard() {
 
                   return (
                     <tr key={rec.id} className="table-row" style={{ transition: 'background-color 0.15s ease' }}>
-                      {/* Patient Column */}
                       <td className="table-cell" style={{ padding: '18px 24px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                           <div style={{
@@ -259,7 +292,6 @@ export function DoctorDashboard() {
                         </div>
                       </td>
 
-                      {/* Type Badge */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <span className={`badge ${badgeClass}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                           <TypeIcon size={12} />
@@ -267,7 +299,6 @@ export function DoctorDashboard() {
                         </span>
                       </td>
 
-                      {/* Title & Description */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.9375rem' }}>
                           {rec.title}
@@ -287,17 +318,14 @@ export function DoctorDashboard() {
                         )}
                       </td>
 
-                      {/* Context */}
                       <td className="table-cell" style={{ padding: '18px 20px', color: 'var(--text-secondary)' }}>
                         {providerContext}
                       </td>
 
-                      {/* Date */}
                       <td className="table-cell" style={{ padding: '18px 20px', whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.8125rem' }}>
                         {formatDate(rec.record_date)}
                       </td>
 
-                      {/* Action */}
                       <td className="table-cell" style={{ textAlign: 'right', padding: '18px 24px' }}>
                         <button
                           type="button"
@@ -305,7 +333,7 @@ export function DoctorDashboard() {
                           onClick={() => handleOpenDetail(rec)}
                           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
                         >
-                          <Eye size={14} /> View
+                          <Eye size={14} /> {t('doctorDash.viewBtn')}
                         </button>
                       </td>
                     </tr>
@@ -317,7 +345,6 @@ export function DoctorDashboard() {
         )}
       </div>
 
-      {/* Record Detail Drawer */}
       <RecordDetailDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}

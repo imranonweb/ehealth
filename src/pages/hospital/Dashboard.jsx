@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BedDouble, Pill, Plus, Users, Eye, AlertCircle, Activity, ArrowRight } from 'lucide-react';
+import { BedDouble, Pill, Plus, Users, Eye, AlertCircle, Activity, ArrowRight, Building2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { hospitalService } from '../../services/hospitalService';
 import { formatDate, formatPatientId, getInitials, stringToColor } from '../../lib/utils';
 import { SkeletonTable } from '../../components/ui/Skeleton';
@@ -10,9 +11,12 @@ import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer'
 import { StatCard } from '../../components/ui/StatCard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { QuickActionCard } from '../../components/ui/QuickActionCard';
+import { QuickPatientLookup } from '../../components/dashboard/QuickPatientLookup';
+import { Badge } from '../../components/ui/shadcn/Badge';
 
 export function HospitalDashboard() {
   const { profile } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [visits, setVisits] = useState([]);
   const [stats, setStats] = useState({ totalVisits: 0, totalPrescriptions: 0, thisMonth: 0 });
@@ -40,6 +44,7 @@ export function HospitalDashboard() {
   }, []);
 
   const hospitalName = profile?.full_name || 'Hospital Center';
+  const activeCaseCount = visits.filter((v) => !v.discharge_date).length;
 
   const handleViewDetail = (v) => {
     setSelectedRecord({
@@ -51,26 +56,45 @@ export function HospitalDashboard() {
 
   return (
     <div className="dashboard-container">
-      {/* Header */}
       <PageHeader
+        badge={(
+          <Badge variant="emerald">
+            <Building2 size={13} style={{ marginRight: 5 }} />
+            {t('hospDash.badge')}
+          </Badge>
+        )}
         title={hospitalName}
-        subtitle="Hospital Operations & Clinical Encounters Dashboard"
+        subtitle={t('hospDash.sub')}
       />
 
-      {/* Quick Actions — 2 actions, so use grid-2 */}
-      <div className="grid-2" style={{ marginBottom: 'var(--sp-5)' }}>
+      {/* Quick Patient Central Index Lookup */}
+      <QuickPatientLookup
+        targetPath="/hospital/patients"
+        placeholder={t('hospDash.lookupPlaceholder')}
+        buttonLabel={t('hospDash.lookupBtn')}
+      />
+
+      {/* Quick Actions — 3 workflows */}
+      <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <QuickActionCard
           to="/hospital/visits/new"
           icon={Plus}
-          label="New Patient Visit"
-          description="Record an inpatient or emergency visit"
+          label={t('hospDash.quickVisit')}
+          description={t('hospDash.quickVisitDesc')}
           color="var(--color-blue)"
+        />
+        <QuickActionCard
+          to="/hospital/prescriptions/new"
+          icon={Pill}
+          label={t('hospDash.quickRx')}
+          description={t('hospDash.quickRxDesc')}
+          color="var(--color-purple)"
         />
         <QuickActionCard
           to="/hospital/patients"
           icon={Users}
-          label="Patient Central Index"
-          description="Search hospital records"
+          label={t('hospDash.quickPatients')}
+          description={t('hospDash.quickPatientsDesc')}
           color="var(--color-teal)"
         />
       </div>
@@ -79,53 +103,60 @@ export function HospitalDashboard() {
       <div className="grid-3" style={{ gap: 'var(--sp-3)', marginBottom: 'var(--sp-5)' }}>
         <StatCard
           icon={BedDouble}
-          label="Total Recorded Admissions"
+          label={t('hospDash.statTotal')}
           value={loading ? '…' : stats.totalVisits}
           tone="teal"
+          to="/hospital/visits"
         />
         <StatCard
           icon={Activity}
-          label="Encounters This Month"
+          label={t('hospDash.statMonth')}
           value={loading ? '…' : stats.thisMonth}
           tone="purple"
         />
         <StatCard
           icon={Pill}
-          label="Hospital Prescriptions"
+          label={t('hospDash.statRx')}
           value={loading ? '…' : stats.totalPrescriptions}
           tone="blue"
+          to="/hospital/prescriptions/new"
         />
       </div>
 
       {/* Recent Admissions & Encounters */}
-      <div className="card" style={{ boxShadow: 'var(--shadow-sm)', border: '1px solid var(--border-default)' }}>
+      <div className="card" style={{ boxShadow: 'var(--shadow-sm)', borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}>
         <div style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '22px 28px',
+          padding: '20px 24px',
           borderBottom: '1px solid var(--border-default)',
           backgroundColor: 'var(--bg-surface)',
           flexWrap: 'wrap',
           gap: 12,
         }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <h2 className="card-title" style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Recent Patient Encounters &amp; Admissions
+                {t('hospDash.recentTitle')}
               </h2>
               {visits.length > 0 && (
-                <span className="badge badge-primary" style={{ fontSize: '0.75rem', padding: '2px 8px' }}>
-                  {visits.length} Encounters
+                <span className="badge badge-primary" style={{ fontSize: '0.75rem', padding: '2px 10px' }}>
+                  {visits.length} {t('hospDash.encountersBadge')}
                 </span>
               )}
+              {activeCaseCount > 0 && (
+                <Badge variant="amber">
+                  {activeCaseCount} {t('hospDash.activeCases')}
+                </Badge>
+              )}
             </div>
-            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: 4, margin: '4px 0 0 0' }}>
-              Real-time log of inpatient admissions, emergency cases, and clinical discharge summaries.
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              {t('hospDash.recentSub')}
             </p>
           </div>
           <Link to="/hospital/visits" className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            View Full Registry <ArrowRight size={14} />
+            {t('hospDash.viewAll')} <ArrowRight size={14} />
           </Link>
         </div>
 
@@ -137,9 +168,9 @@ export function HospitalDashboard() {
           <div style={{ padding: 'var(--sp-10) var(--sp-6)' }}>
             <EmptyState
               icon={BedDouble}
-              title="No Patient Visits Recorded"
-              description="Log inpatient admissions, emergency care, or discharge summaries for patients."
-              actionLabel="Record Patient Visit"
+              title={t('hospDash.emptyTitle')}
+              description={t('hospDash.emptyDesc')}
+              actionLabel={t('hospDash.emptyAction')}
               action={() => navigate('/hospital/visits/new')}
             />
           </div>
@@ -148,13 +179,13 @@ export function HospitalDashboard() {
             <table className="table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead className="table-header">
                 <tr>
-                  <th className="table-head" style={{ padding: '14px 24px' }}>Patient</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Encounter Type</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Department</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Dates &amp; Timeline</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Diagnosis &amp; Reason</th>
-                  <th className="table-head" style={{ padding: '14px 20px' }}>Status</th>
-                  <th className="table-head" style={{ textAlign: 'right', padding: '14px 24px' }}>Action</th>
+                  <th className="table-head" style={{ padding: '14px 24px' }}>{t('hospDash.colPatient')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('hospDash.colType')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('hospDash.colDept')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('hospDash.colDates')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('hospDash.colDiagnosis')}</th>
+                  <th className="table-head" style={{ padding: '14px 20px' }}>{t('hospDash.colStatus')}</th>
+                  <th className="table-head" style={{ textAlign: 'right', padding: '14px 24px' }}>{t('hospDash.colAction')}</th>
                 </tr>
               </thead>
               <tbody className="table-body">
@@ -167,7 +198,6 @@ export function HospitalDashboard() {
 
                   return (
                     <tr key={v.id} className="table-row" style={{ transition: 'background-color 0.15s ease' }}>
-                      {/* Patient Info with Avatar */}
                       <td className="table-cell" style={{ padding: '18px 24px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                           <div style={{
@@ -215,7 +245,6 @@ export function HospitalDashboard() {
                         </div>
                       </td>
 
-                      {/* Visit Type Badge */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 'var(--radius-full)', backgroundColor: isEmergency ? 'var(--color-danger-bg)' : isInpatient ? 'var(--color-blue-bg)' : 'var(--color-teal-bg)', color: isEmergency ? 'var(--color-danger)' : isInpatient ? 'var(--color-blue)' : 'var(--color-teal)', fontSize: '0.75rem', fontWeight: 600, textTransform: 'capitalize' }}>
                           {isEmergency ? <AlertCircle size={13} /> : isInpatient ? <BedDouble size={13} /> : <Activity size={13} />}
@@ -223,7 +252,6 @@ export function HospitalDashboard() {
                         </div>
                       </td>
 
-                      {/* Department */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.875rem' }}>
                           {v.department || 'General Medicine'}
@@ -235,17 +263,17 @@ export function HospitalDashboard() {
                         )}
                       </td>
 
-                      {/* Dates */}
                       <td className="table-cell" style={{ padding: '18px 20px', whiteSpace: 'nowrap' }}>
                         <div style={{ fontSize: '0.8125rem', color: 'var(--text-primary)', fontWeight: 500 }}>
-                          Admitted: <span style={{ fontWeight: 600 }}>{formatDate(v.admission_date)}</span>
+                          {t('hospDash.admitted')}: <span style={{ fontWeight: 600 }}>{formatDate(v.admission_date)}</span>
                         </div>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                          {v.discharge_date ? `Discharged: ${formatDate(v.discharge_date)}` : 'Currently Admitted'}
+                          {v.discharge_date
+                            ? `${t('hospDash.discharged')}: ${formatDate(v.discharge_date)}`
+                            : t('hospDash.currentlyAdmitted')}
                         </div>
                       </td>
 
-                      {/* Diagnosis & Summary */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{
                           fontWeight: 600,
@@ -273,7 +301,6 @@ export function HospitalDashboard() {
                         )}
                       </td>
 
-                      {/* Status */}
                       <td className="table-cell" style={{ padding: '18px 20px' }}>
                         <div style={{
                           display: 'inline-flex',
@@ -292,11 +319,10 @@ export function HospitalDashboard() {
                             borderRadius: '50%',
                             backgroundColor: isOpen ? 'var(--color-warning)' : 'var(--color-success)',
                           }} />
-                          {isOpen ? 'Active Case' : 'Completed'}
+                          {isOpen ? t('hospDash.statusActive') : t('hospDash.statusCompleted')}
                         </div>
                       </td>
 
-                      {/* Action */}
                       <td className="table-cell" style={{ textAlign: 'right', padding: '18px 24px' }}>
                         <button
                           type="button"
@@ -304,7 +330,7 @@ export function HospitalDashboard() {
                           onClick={() => handleViewDetail(v)}
                           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
                         >
-                          <Eye size={14} /> View
+                          <Eye size={14} /> {t('hospDash.viewBtn')}
                         </button>
                       </td>
                     </tr>
@@ -316,7 +342,6 @@ export function HospitalDashboard() {
         )}
       </div>
 
-      {/* Record Detail Drawer */}
       <RecordDetailDrawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}

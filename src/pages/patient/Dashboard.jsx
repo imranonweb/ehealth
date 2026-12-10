@@ -13,7 +13,7 @@ import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer'
 import { HealthTrackingWidgets } from '../../components/dashboard/HealthTrackingWidgets';
 import { AppointmentBookingModal } from '../../components/appointments/AppointmentBookingModal';
 import { TelemedicineModal } from '../../components/appointments/TelemedicineModal';
-import { getGreeting, formatPatientId, formatDate, parseMedications } from '../../lib/utils';
+import { formatPatientId, formatDate, parseMedications } from '../../lib/utils';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import './Dashboard.css';
@@ -80,9 +80,16 @@ export function PatientDashboard() {
 
   const patientName = profile?.full_name || 'Patient';
   const patientId = profile?.patient_profile?.patient_identifier || profile?.id;
-  const bloodGroup = profile?.blood_group || profile?.patient_profile?.blood_group || 'Not specified';
-  const allergies = profile?.patient_profile?.allergies || 'None recorded';
-  const emergencyContact = profile?.patient_profile?.emergency_contact || 'None listed';
+  const bloodGroup = profile?.blood_group || profile?.patient_profile?.blood_group || t('patient.notRecorded');
+  const allergies = profile?.patient_profile?.allergies || t('patient.notRecorded');
+  const emergencyContact = profile?.patient_profile?.emergency_contact || t('patient.notRecorded');
+
+  const getLocalizedGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return t('patient.greetMorning');
+    if (hour < 17) return t('patient.greetAfternoon');
+    return t('patient.greetEvening');
+  };
 
   const copyPatientId = async () => {
     if (!patientId) return;
@@ -138,7 +145,7 @@ export function PatientDashboard() {
             </span>
           </div>
           <h1 className="page-title">
-            {getGreeting()}, {patientName}
+            {getLocalizedGreeting()}, {patientName}
           </h1>
           <p className="page-sub">
             {t('patient.dashboardSub')}
@@ -263,7 +270,7 @@ export function PatientDashboard() {
 
       {/* New Account Onboarding Guide (Shown when records are empty) */}
       {!loading && (!dashboardData?.stats?.prescriptions && !dashboardData?.stats?.reports && !dashboardData?.stats?.visits) && (
-        <div className="card" style={{ padding: '24px', marginBottom: 'var(--sp-8)', border: '1.5px solid var(--accent)', background: 'linear-gradient(135deg, var(--accent-subtle), var(--bg-surface))' }}>
+        <div className="card" style={{ padding: '24px', marginBottom: 'var(--sp-8)', borderRadius: 'var(--radius-xl)', border: '1.5px solid var(--accent)', background: 'linear-gradient(135deg, var(--accent-subtle), var(--bg-surface))' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
             <div style={{
               width: 48,
@@ -280,37 +287,37 @@ export function PatientDashboard() {
             </div>
             <div style={{ flex: 1 }}>
               <h2 style={{ fontSize: '1.125rem', fontWeight: 800, marginBottom: 4 }}>
-                Welcome to your E-Health Medical Vault!
+                {t('patient.welcomeTitle')}
               </h2>
               <p className="body-sm text-secondary" style={{ marginBottom: 16, lineHeight: 1.6 }}>
-                Your personal digital health vault is active and secure. Here is how your medical history gets organized:
+                {t('patient.welcomeSub')}
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)' }}>
                   <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', marginBottom: 4 }}>
-                    1. Share Health ID
+                    {t('patient.welcomeStep1Title')}
                   </div>
                   <p className="caption text-muted">
-                    Give your Health ID (<strong style={{ color: 'var(--text-primary)' }}>{formatPatientId(patientId)}</strong>) to your doctor or diagnostic center.
+                    {t('patient.welcomeStep1Desc')} (<strong style={{ color: 'var(--text-primary)' }}>{formatPatientId(patientId)}</strong>)
                   </p>
                 </div>
 
-                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)' }}>
                   <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', marginBottom: 4 }}>
-                    2. Automatic Syncing
+                    {t('patient.welcomeStep2Title')}
                   </div>
                   <p className="caption text-muted">
-                    When doctors prescribe medications or labs upload reports, they automatically sync into your timeline.
+                    {t('patient.welcomeStep2Desc')}
                   </p>
                 </div>
 
-                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '14px 16px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)' }}>
                   <div style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent)', marginBottom: 4 }}>
-                    3. AI Medical Explainer
+                    {t('patient.welcomeStep3Title')}
                   </div>
                   <p className="caption text-muted">
-                    Use the <Link to="/patient/ai-assistant" style={{ color: 'var(--accent)', fontWeight: 600 }}>AI Assistant</Link> to get plain-language summaries of tests and medications.
+                    <Link to="/patient/ai-assistant" style={{ color: 'var(--accent)', fontWeight: 600 }}>{t('patient.aiAssistantBtn')}</Link> — {t('patient.welcomeStep3Desc')}
                   </p>
                 </div>
               </div>
@@ -322,8 +329,8 @@ export function PatientDashboard() {
       {/* 4. Latest Clinical Highlights Grid */}
       <div style={{ marginBottom: 'var(--sp-8)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--sp-4)' }}>
-          <h2 className="section-title">Latest Clinical Highlights</h2>
-          <span className="caption">Verified provider records</span>
+          <h2 className="section-title">{t('patient.highlightsTitle')}</h2>
+          <span className="caption">{t('patient.highlightsSub')}</span>
         </div>
 
         <div className="grid-3">
@@ -332,7 +339,7 @@ export function PatientDashboard() {
             <div>
               <div className="highlight-header">
                 <span className="badge badge-blue">
-                  <Pill size={13} /> Latest Prescription
+                  <Pill size={13} /> {t('patient.latestRx')}
                 </span>
                 <span className="highlight-date">
                   {dashboardData?.latestPrescription ? formatDate(dashboardData.latestPrescription.prescription_date) : ''}
@@ -359,7 +366,7 @@ export function PatientDashboard() {
                   )}
                 </div>
               ) : (
-                <p className="text-muted" style={{ fontSize: '0.84375rem', margin: '14px 0' }}>No prescriptions recorded yet.</p>
+                <p className="text-muted" style={{ fontSize: '0.84375rem', margin: '14px 0' }}>{t('patient.noRx')}</p>
               )}
             </div>
 
@@ -369,7 +376,7 @@ export function PatientDashboard() {
                 className="btn btn-secondary btn-sm w-full"
                 onClick={() => handleOpenHighlight('prescription', dashboardData.latestPrescription.id)}
               >
-                View Prescription Details <ChevronRight size={14} />
+                {t('patient.viewRxDetails')} <ChevronRight size={14} />
               </button>
             )}
           </div>
@@ -379,7 +386,7 @@ export function PatientDashboard() {
             <div>
               <div className="highlight-header">
                 <span className="badge badge-purple">
-                  <FlaskConical size={13} /> Latest Lab Report
+                  <FlaskConical size={13} /> {t('patient.latestLab')}
                 </span>
                 <span className="highlight-date">
                   {dashboardData?.latestReport ? formatDate(dashboardData.latestReport.report_date) : ''}
@@ -399,7 +406,7 @@ export function PatientDashboard() {
                   </p>
                 </div>
               ) : (
-                <p className="text-muted" style={{ fontSize: '0.84375rem', margin: '14px 0' }}>No lab reports uploaded yet.</p>
+                <p className="text-muted" style={{ fontSize: '0.84375rem', margin: '14px 0' }}>{t('patient.noLab')}</p>
               )}
             </div>
 
@@ -409,7 +416,7 @@ export function PatientDashboard() {
                 className="btn btn-secondary btn-sm w-full"
                 onClick={() => handleOpenHighlight('diagnostic_report', dashboardData.latestReport.id)}
               >
-                View Report Findings <ChevronRight size={14} />
+                {t('patient.viewLabDetails')} <ChevronRight size={14} />
               </button>
             )}
           </div>
@@ -419,7 +426,7 @@ export function PatientDashboard() {
             <div>
               <div className="highlight-header">
                 <span className="badge badge-primary">
-                  <BedDouble size={13} /> Latest Hospital Visit
+                  <BedDouble size={13} /> {t('patient.latestVisit')}
                 </span>
                 <span className="highlight-date">
                   {dashboardData?.latestVisit ? formatDate(dashboardData.latestVisit.admission_date) : ''}
@@ -439,7 +446,7 @@ export function PatientDashboard() {
                   </p>
                 </div>
               ) : (
-                <p className="text-muted" style={{ fontSize: '0.84375rem', margin: '14px 0' }}>No hospital visits on record.</p>
+                <p className="text-muted" style={{ fontSize: '0.84375rem', margin: '14px 0' }}>{t('patient.noVisit')}</p>
               )}
             </div>
 
@@ -449,7 +456,7 @@ export function PatientDashboard() {
                 className="btn btn-secondary btn-sm w-full"
                 onClick={() => handleOpenHighlight('hospital_visit', dashboardData.latestVisit.id)}
               >
-                View Encounter Record <ChevronRight size={14} />
+                {t('patient.viewVisitDetails')} <ChevronRight size={14} />
               </button>
             )}
           </div>
@@ -459,18 +466,18 @@ export function PatientDashboard() {
       {/* 5. Main Content: Signature Medical History Timeline */}
       <div className="dashboard-main-split">
         {/* Timeline Column */}
-        <div className="card" style={{ padding: 'var(--sp-6)' }}>
+        <div className="card" style={{ padding: 'var(--sp-6)', borderRadius: 'var(--radius-xl)' }}>
           <div className="timeline-header-wrap">
             <div>
               <h2 className="card-title" style={{ fontSize: '1.0625rem' }}>
-                Recent Medical History
+                {t('patient.recentHistoryTitle')}
               </h2>
               <p className="caption" style={{ marginTop: 2 }}>
-                Chronological lifetime record feed.
+                {t('patient.recentHistorySub')}
               </p>
             </div>
             <Link to="/patient/history" className="btn btn-ghost btn-sm">
-              View Full Timeline <ArrowRight size={14} />
+              {t('patient.viewFullTimeline')} <ArrowRight size={14} />
             </Link>
           </div>
 
@@ -479,7 +486,7 @@ export function PatientDashboard() {
             loading={loading}
             error={error}
             onViewDetail={handleViewDetail}
-            emptyMessage="No clinical records have been linked to your patient profile yet."
+            emptyMessage={t('patient.emptyTimeline')}
           />
         </div>
 
@@ -556,35 +563,35 @@ export function PatientDashboard() {
               </div>
               <div>
                 <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                  AI Health Assistant
+                  {t('patient.aiAssistantBtn')}
                 </h3>
                 <span style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 600 }}>
-                  Plain-Language Explanations
+                  {t('patient.aiSub')}
                 </span>
               </div>
             </div>
 
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 12 }}>
-              Have complex medical terms in your prescription or diagnostic report? Use the AI assistant to simplify terminology and understand your care instructions.
+              {t('patient.aiDesc')}
             </p>
 
             <div className="ai-disclaimer-pill">
-              ⚠️ Educational guidance only. Always consult your attending doctor.
+              ⚠️ {t('patient.aiWarning')}
             </div>
 
             <Link to="/patient/ai-assistant" className="btn btn-primary btn-md w-full">
-              <Sparkles size={15} /> Open AI Health Assistant
+              <Sparkles size={15} /> {t('patient.openAiBtn')}
             </Link>
           </div>
 
           {/* Connected Providers Summary */}
-          <div className="card" style={{ padding: 'var(--sp-5)' }}>
+          <div className="card" style={{ padding: 'var(--sp-5)', borderRadius: 'var(--radius-xl)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, borderBottom: '1px solid var(--border-default)', paddingBottom: 10 }}>
               <h3 style={{ fontSize: '0.875rem', fontWeight: 700, margin: 0 }}>
-                Authorized Providers ({dashboardData?.providers?.length || 0})
+                {t('patient.authorizedProviders')} ({dashboardData?.providers?.length || 0})
               </h3>
               <Link to="/patient/providers" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}>
-                View all →
+                {t('patient.viewAll')} →
               </Link>
             </div>
 
@@ -605,12 +612,12 @@ export function PatientDashboard() {
                         {p.provider_type} {p.organization?.name ? `· ${p.organization.name}` : ''}
                       </div>
                     </div>
-                    <span className="badge badge-success" style={{ fontSize: '0.625rem' }}>Active</span>
+                    <span className="badge badge-success" style={{ fontSize: '0.625rem' }}>{t('common.active')}</span>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-muted" style={{ fontSize: '0.8125rem' }}>No active provider relationships.</p>
+              <p className="text-muted" style={{ fontSize: '0.8125rem' }}>{t('patient.noProviders')}</p>
             )}
           </div>
         </div>
