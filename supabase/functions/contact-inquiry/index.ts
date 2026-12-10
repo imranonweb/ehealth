@@ -151,12 +151,27 @@ serve(async (req) => {
 
     if (!resendRes.ok) {
       const errBody = await resendRes.text().catch(() => '');
+      let resendMsg = '';
+      try {
+        const parsed = JSON.parse(errBody);
+        resendMsg = parsed?.message || '';
+      } catch {
+        resendMsg = '';
+      }
       console.error('[contact-inquiry] Resend API failed:', resendRes.status, errBody);
       await adminClient
         .from('contact_inquiries')
         .update({ notification_error: `Resend API (${resendRes.status}): ${errBody.slice(0, 240)}` })
         .eq('id', inquiryId);
-      return jsonResponse({ error: `Email delivery failed (${resendRes.status})`, notified: false }, 502);
+      return jsonResponse(
+        {
+          error: resendMsg
+            ? `Email delivery failed (${resendRes.status}): ${resendMsg}`
+            : `Email delivery failed (${resendRes.status})`,
+          notified: false,
+        },
+        502
+      );
     }
 
     const resendData = await resendRes.json().catch(() => ({}));

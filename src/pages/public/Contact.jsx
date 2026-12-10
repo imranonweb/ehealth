@@ -92,6 +92,7 @@ export function Contact() {
       if (error) throw error;
 
       let emailNotified = false;
+      let emailError = null;
       if (inquiryId) {
         try {
           const { data: fnData, error: fnError } = await supabase.functions.invoke('contact-inquiry', {
@@ -99,9 +100,21 @@ export function Contact() {
           });
           if (!fnError && fnData?.notified) {
             emailNotified = true;
+          } else if (fnError) {
+            if (fnError?.context && typeof fnError.context.clone === 'function') {
+              try {
+                const payload = await fnError.context.clone().json();
+                emailError = payload?.error || payload?.message || fnError.message;
+              } catch {
+                emailError = fnError.message;
+              }
+            } else {
+              emailError = fnError.message;
+            }
           }
         } catch (notifyErr) {
           // Non-blocking: inquiry is already persisted safely in Supabase
+          emailError = notifyErr?.message || 'Notification unavailable';
           console.warn('Inquiry notification dispatch skipped:', notifyErr);
         }
       }
@@ -111,6 +124,7 @@ export function Contact() {
         email: trimmedEmail,
         subject: trimmedSubject,
         emailNotified,
+        emailError,
       });
       success(t('contact.toastSuccess'));
     } catch (err) {
@@ -274,6 +288,11 @@ export function Contact() {
                         {submittedData.emailNotified ? t('contact.emailSentBadge') : t('contact.savedQueueBadge')}
                       </Badge>
                     </div>
+                    {submittedData.emailError && (
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        ({submittedData.emailError})
+                      </div>
+                    )}
                   </div>
                   <div>
                     <button
