@@ -1,6 +1,7 @@
 export const bn = {
   // Public Navigation & Auth CTAs
   'nav.home': 'হোম',
+  'nav.doctors': 'ডাক্তার খুঁজুন',
   'nav.about': 'আমাদের সম্পর্কে',
   'nav.contact': 'যোগাযোগ',
   'nav.signIn': 'সাইন ইন',
@@ -26,6 +27,7 @@ export const bn = {
   'sidebar.Diagnostic Reports': 'ডায়াগনস্টিক রিপোর্ট',
   'sidebar.Hospital Records': 'হাসপাতাল রেকর্ড',
   'sidebar.Healthcare Providers': 'স্বাস্থ্যসেবা প্রদানকারী',
+  'sidebar.Appointments': 'অ্যাপয়েন্টমেন্ট',
   'sidebar.AI Health Assistant': 'AI স্বাস্থ্য সহায়ক',
   'sidebar.Profile': 'প্রোফাইল',
   'sidebar.Patients': 'রোগীবৃন্দ',

@@ -3,12 +3,16 @@ import { Link } from 'react-router-dom';
 import {
   Activity, Pill, FlaskConical, BedDouble, ArrowRight,
   ShieldCheck, Heart, Sparkles, Building2, ChevronRight, Copy, Check,
-  Bell
+  Bell, Calendar, Video, Plus
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { patientService } from '../../services/patientService';
+import { appointmentService } from '../../services/appointmentService';
 import { MedicalTimeline } from '../../components/records/MedicalTimeline';
 import { RecordDetailDrawer } from '../../components/records/RecordDetailDrawer';
+import { HealthTrackingWidgets } from '../../components/dashboard/HealthTrackingWidgets';
+import { AppointmentBookingModal } from '../../components/appointments/AppointmentBookingModal';
+import { TelemedicineModal } from '../../components/appointments/TelemedicineModal';
 import { getGreeting, formatPatientId, formatDate, parseMedications } from '../../lib/utils';
 import { useToast } from '../../contexts/ToastContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -21,11 +25,16 @@ export function PatientDashboard() {
 
   const [dashboardData, setDashboardData] = useState(null);
   const [pendingRequests, setPendingRequests] = useState([]);
+  const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showBookingModal, setShowBookingModal] = useState(false);
+  const [telemedicineTarget, setTelemedicineTarget] = useState(null);
+
+  const profileId = profile?.id;
 
   useEffect(() => {
     let active = true;
@@ -33,13 +42,15 @@ export function PatientDashboard() {
       setLoading(true);
       setError(null);
       try {
-        const [data, pending] = await Promise.all([
+        const [data, pending, appts] = await Promise.all([
           patientService.getDashboardData(),
           patientService.getPendingAccessRequests().catch(() => []),
+          appointmentService.getPatientAppointments(profileId).catch(() => []),
         ]);
         if (active) {
           setDashboardData(data);
           setPendingRequests(Array.isArray(pending) ? pending : []);
+          setAppointments((appts || []).filter((a) => a.status === 'scheduled'));
         }
       } catch (err) {
         console.error('Failed to load patient dashboard data:', err);
@@ -52,7 +63,7 @@ export function PatientDashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [profileId]);
 
   const handleViewDetail = (record) => {
     setSelectedRecord(record);
@@ -125,9 +136,6 @@ export function PatientDashboard() {
             <span className="badge badge-primary">
               <ShieldCheck size={13} /> {t('patient.vaultBadge')}
             </span>
-            <span className="badge" style={{ background: 'var(--bg-surface-muted)', color: 'var(--text-muted)' }}>
-              {t('patient.readOnly')}
-            </span>
           </div>
           <h1 className="page-title">
             {getGreeting()}, {patientName}
@@ -137,7 +145,10 @@ export function PatientDashboard() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-secondary btn-md" onClick={() => setShowBookingModal(true)}>
+            <Calendar size={16} color="var(--accent)" /> Book Appointment
+          </button>
           <Link to="/patient/ai-assistant" className="btn btn-secondary btn-md">
             <Sparkles size={16} color="var(--accent)" /> {t('patient.aiAssistantBtn')}
           </Link>
@@ -246,6 +257,9 @@ export function PatientDashboard() {
           </div>
         </Link>
       </div>
+
+      {/* Daily Health Tracking Widgets */}
+      <HealthTrackingWidgets patientId={profileId} />
 
       {/* New Account Onboarding Guide (Shown when records are empty) */}
       {!loading && (!dashboardData?.stats?.prescriptions && !dashboardData?.stats?.reports && !dashboardData?.stats?.visits) && (
@@ -469,8 +483,71 @@ export function PatientDashboard() {
           />
         </div>
 
-        {/* Right Sidebar: AI Assistant Card & Care Providers */}
+        {/* Right Sidebar: Appointments, AI Assistant & Care Providers */}
         <div className="dashboard-side-col">
+          {/* Upcoming Appointments & Telemedicine Bento Card */}
+          <div className="card" style={{ padding: 'var(--sp-5)', borderRadius: 'var(--radius-xl)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, borderBottom: '1px solid var(--border-default)', paddingBottom: 10 }}>
+              <h3 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Calendar size={16} color="var(--accent)" /> Upcoming Visits ({appointments.length})
+              </h3>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowBookingModal(true)}>
+                <Plus size={14} /> Book
+              </button>
+            </div>
+
+            {appointments.length === 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <p className="body-sm text-muted" style={{ margin: 0 }}>
+                  No upcoming clinic or telemedicine visits scheduled.
+                </p>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowBookingModal(true)}>
+                  Schedule Consultation
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {appointments.slice(0, 3).map((appt) => (
+                  <div
+                    key={appt.id}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--bg-surface-muted)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                      <strong style={{ fontSize: '0.84375rem' }}>{appt.doctor_name}</strong>
+                      <span className={`badge ${appt.visit_type === 'telemedicine' ? 'badge-primary' : 'badge-info'}`} style={{ fontSize: '0.625rem' }}>
+                        {appt.visit_type === 'telemedicine' ? 'Telemedicine' : 'In-Person'}
+                      </span>
+                    </div>
+                    <div className="caption">
+                      {appt.specialty} · {appt.appointment_date} at {appt.time_slot}
+                    </div>
+                    {appt.visit_type === 'telemedicine' && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ marginTop: 2 }}
+                        onClick={() => setTelemedicineTarget(appt)}
+                      >
+                        <Video size={13} /> Join Video Call
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <Link to="/patient/appointments" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}>
+                  Manage all appointments →
+                </Link>
+              </div>
+            )}
+          </div>
+
           {/* AI Health Assistant Box */}
           <div className="card ai-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -544,6 +621,18 @@ export function PatientDashboard() {
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         record={selectedRecord}
+      />
+
+      <AppointmentBookingModal
+        isOpen={showBookingModal}
+        onClose={() => setShowBookingModal(false)}
+        onBooked={(created) => setAppointments((prev) => [created, ...prev])}
+      />
+
+      <TelemedicineModal
+        isOpen={Boolean(telemedicineTarget)}
+        onClose={() => setTelemedicineTarget(null)}
+        appointment={telemedicineTarget}
       />
     </div>
   );

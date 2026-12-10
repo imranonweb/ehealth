@@ -44,6 +44,7 @@ export function PublicNavbar() {
 
           <nav className="public-nav-links" aria-label="Primary navigation">
             <Link to="/" className={location.pathname === '/' ? 'active' : ''}>{t('nav.home')}</Link>
+            <Link to="/doctors" className={location.pathname === '/doctors' ? 'active' : ''}>{t('nav.doctors', 'Find Doctors')}</Link>
             <Link to="/about" className={location.pathname === '/about' ? 'active' : ''}>{t('nav.about')}</Link>
             <Link to="/contact" className={location.pathname === '/contact' ? 'active' : ''}>{t('nav.contact')}</Link>
           </nav>
@@ -81,6 +82,7 @@ export function PublicNavbar() {
           <div className="mobile-nav-scrim" onClick={() => setMobileMenuOpen(false)} />
           <div className="mobile-nav-dropdown" role="dialog" aria-label="Mobile Navigation">
             <Link to="/" onClick={() => setMobileMenuOpen(false)}>{t('nav.home')}</Link>
+            <Link to="/doctors" onClick={() => setMobileMenuOpen(false)}>{t('nav.doctors', 'Find Doctors')}</Link>
             <Link to="/about" onClick={() => setMobileMenuOpen(false)}>{t('nav.about')}</Link>
             <Link to="/contact" onClick={() => setMobileMenuOpen(false)}>{t('nav.contact')}</Link>
             <div className="mobile-nav-buttons">

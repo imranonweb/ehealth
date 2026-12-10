@@ -18,6 +18,8 @@ import {
   formatPatientId,
 } from '../lib/utils';
 import { aiService } from '../services/aiService';
+import { appointmentService } from '../services/appointmentService';
+import { vitalsService } from '../services/vitalsService';
 import {
   ROLES,
   roleConfig,
@@ -149,5 +151,61 @@ describe('permissions', () => {
     expect(getDefaultRoute(ROLES.PATIENT)).toBe('/patient');
     expect(canAccessRoute(ROLES.DOCTOR, '/doctor/patients')).toBe(true);
     expect(canAccessRoute(ROLES.PATIENT, '/doctor/patients')).toBe(false);
+    expect(canAccessRoute(ROLES.PATIENT, '/patient/appointments')).toBe(true);
+  });
+});
+
+describe('appointmentService and vitalsService offline support', () => {
+  it('filters doctors by specialty, consultation mode, and query', async () => {
+    const cardio = await appointmentService.listDoctors({ specialty: 'Cardiology' });
+    expect(cardio.length).toBeGreaterThan(0);
+    expect(cardio.every((d) => d.specialty === 'Cardiology')).toBe(true);
+
+    const telemedOnly = await appointmentService.listDoctors({ mode: 'telemedicine' });
+    expect(telemedOnly.every((d) => d.telemedicineSupported)).toBe(true);
+
+    const matched = await appointmentService.listDoctors({ query: 'Farhana' });
+    expect(matched.some((d) => d.name.includes('Farhana'))).toBe(true);
+  });
+
+  it('books and cancels appointments offline with deterministic telemedicine meeting link', async () => {
+    const appt = await appointmentService.bookAppointment({
+      patientId: 'test-patient-1',
+      doctorName: 'Dr. Farhana Rahman',
+      specialty: 'Cardiology',
+      appointmentDate: '2026-12-15',
+      timeSlot: '11:00 AM',
+      visitType: 'telemedicine',
+      reason: 'Follow-up BP check',
+    });
+
+    expect(appt.status).toBe('scheduled');
+    expect(appt.meeting_url).toMatch(/^https:\/\/meet\.jit\.si\/ehealth-consult-/);
+
+    const listed = await appointmentService.getPatientAppointments('test-patient-1');
+    expect(listed.some((a) => a.id === appt.id)).toBe(true);
+
+    await appointmentService.cancelAppointment(appt.id, 'test-patient-1');
+    const afterCancel = await appointmentService.getPatientAppointments('test-patient-1');
+    expect(afterCancel.find((a) => a.id === appt.id)?.status).toBe('cancelled');
+  });
+
+  it('reads baseline vitals and logs new patient vital readings offline', async () => {
+    const initial = await vitalsService.getPatientVitals('test-patient-vitals');
+    expect(initial.length).toBeGreaterThan(0);
+
+    const logged = await vitalsService.logVital('test-patient-vitals', {
+      systolic: 116,
+      diastolic: 76,
+      heart_rate: 70,
+      blood_glucose: 5.2,
+      weight_kg: 68.0,
+      notes: 'Morning fasting check',
+    });
+    expect(logged.systolic).toBe(116);
+    expect(logged.diastolic).toBe(76);
+
+    const updated = await vitalsService.getPatientVitals('test-patient-vitals');
+    expect(updated[0].systolic).toBe(116);
   });
 });

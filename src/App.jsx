@@ -15,6 +15,7 @@ import { AuthLayout } from './components/layout/AuthLayout';
 
 // Lazy-loaded Public Pages
 const Landing = lazy(() => import('./pages/public/Landing').then((m) => ({ default: m.Landing })));
+const Doctors = lazy(() => import('./pages/public/Doctors').then((m) => ({ default: m.Doctors })));
 const Contact = lazy(() => import('./pages/public/Contact').then((m) => ({ default: m.Contact })));
 const AboutUs = lazy(() => import('./pages/public/AboutUs').then((m) => ({ default: m.AboutUs })));
 const NotFound = lazy(() => import('./pages/public/NotFound').then((m) => ({ default: m.NotFound })));
@@ -33,6 +34,7 @@ const PatientPrescriptions = lazy(() => import('./pages/patient/Prescriptions').
 const PatientDiagnosticReports = lazy(() => import('./pages/patient/DiagnosticReports').then((m) => ({ default: m.PatientDiagnosticReports })));
 const PatientHospitalRecords = lazy(() => import('./pages/patient/HospitalRecords').then((m) => ({ default: m.PatientHospitalRecords })));
 const PatientProviders = lazy(() => import('./pages/patient/Providers').then((m) => ({ default: m.PatientProviders })));
+const PatientAppointments = lazy(() => import('./pages/patient/Appointments').then((m) => ({ default: m.PatientAppointments })));
 const PatientAiAssistant = lazy(() => import('./pages/patient/AiAssistant').then((m) => ({ default: m.PatientAiAssistant })));
 const PatientProfile = lazy(() => import('./pages/patient/Profile').then((m) => ({ default: m.PatientProfile })));
 
@@ -102,6 +104,7 @@ export default function App() {
                 <Routes>
                   {/* Public Routes */}
                   <Route path="/" element={<Landing />} />
+                  <Route path="/doctors" element={<Doctors />} />
                   <Route path="/about" element={<AboutUs />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/auth/callback" element={<AuthCallback />} />
@@ -133,6 +136,7 @@ export default function App() {
                     <Route path="reports" element={<PatientDiagnosticReports />} />
                     <Route path="hospital-records" element={<PatientHospitalRecords />} />
                     <Route path="providers" element={<PatientProviders />} />
+                    <Route path="appointments" element={<PatientAppointments />} />
                     <Route path="ai-assistant" element={<PatientAiAssistant />} />
                     <Route path="profile" element={<PatientProfile />} />
                   </Route>

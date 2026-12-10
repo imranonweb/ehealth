@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Users, Pill, Activity,
+  LayoutDashboard, Users, Pill, Activity, Calendar,
   ClipboardList, Building2, FlaskConical, BedDouble, UserCircle, Sparkles,
 } from 'lucide-react';
 
@@ -29,6 +29,7 @@ export const roleConfig = {
       { label: 'Diagnostic Reports',  path: '/patient/reports',          icon: FlaskConical },
       { label: 'Hospital Records',    path: '/patient/hospital-records', icon: BedDouble },
       { label: 'Healthcare Providers',path: '/patient/providers',        icon: Building2 },
+      { label: 'Appointments',        path: '/patient/appointments',     icon: Calendar },
       { label: 'AI Health Assistant', path: '/patient/ai-assistant',     icon: Sparkles },
       { label: 'Profile',            path: '/patient/profile',          icon: UserCircle },
     ],
@@ -39,6 +40,7 @@ export const roleConfig = {
       '/patient/reports',
       '/patient/hospital-records',
       '/patient/providers',
+      '/patient/appointments',
       '/patient/ai-assistant',
       '/patient/profile',
     ],

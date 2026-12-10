@@ -15,6 +15,7 @@
 .identity-card {
   padding: var(--sp-3) var(--sp-4);
   background-color: var(--bg-surface);
+  border-radius: var(--radius-xl);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -71,6 +72,7 @@
   align-items: center;
   gap: 12px;
   background-color: var(--bg-surface);
+  border-radius: var(--radius-xl);
 }
 
 .stat-icon-wrap {
@@ -105,6 +107,7 @@
   flex-direction: column;
   justify-content: space-between;
   background-color: var(--bg-surface);
+  border-radius: var(--radius-xl);
   /* Compact: no fixed min-height — let content determine height */
   min-height: 0;
 }
@@ -178,9 +181,10 @@
 
 /* ── AI Assistant Card ───────────────────────────────────────────────────── */
 .ai-card {
-  padding: var(--sp-4) var(--sp-5);
-  background: linear-gradient(135deg, var(--bg-surface-elevated), var(--bg-surface-muted));
-  border: 1px solid var(--border-strong);
+  padding: var(--sp-5);
+  background: var(--gradient-soft-teal);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
 }
 
 .ai-icon-wrap {

@@ -1,6 +1,7 @@
 export const en = {
   // Public Navigation & Auth CTAs
   'nav.home': 'Home',
+  'nav.doctors': 'Find Doctors',
   'nav.about': 'About Us',
   'nav.contact': 'Contact',
   'nav.signIn': 'Sign In',
@@ -26,6 +27,7 @@ export const en = {
   'sidebar.Diagnostic Reports': 'Diagnostic Reports',
   'sidebar.Hospital Records': 'Hospital Records',
   'sidebar.Healthcare Providers': 'Healthcare Providers',
+  'sidebar.Appointments': 'Appointments',
   'sidebar.AI Health Assistant': 'AI Health Assistant',
   'sidebar.Profile': 'Profile',
   'sidebar.Patients': 'Patients',

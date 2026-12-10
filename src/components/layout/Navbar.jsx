@@ -1,4 +1,4 @@
-import { Search, Menu, LogOut, User, ShieldCheck } from 'lucide-react';
+import { Search, Menu, LogOut, User } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -93,11 +93,6 @@ export function Navbar({ role, profile, onMenuClick }) {
       </form>
 
       <div className="navbar-actions">
-        <div className="navbar-security-pill hide-mobile">
-          <ShieldCheck size={14} color="var(--accent-text)" />
-          <span>{t('nav.rlsProtected')}</span>
-        </div>
-
         <div className="hide-mobile">
           <LanguageSwitcher size="sm" />
         </div>
