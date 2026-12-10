@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') || '*';
 const MAX_INPUT_CHARS = 2000;
 const ALLOWED_ACTIONS = new Set(['explain_term', 'explain_prescription', 'explain_report']);
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
@@ -130,13 +130,13 @@ serve(async (req) => {
       ],
       generationConfig: {
         temperature: 0.25,
-        maxOutputTokens: 512,
+        maxOutputTokens: 1024,
       },
     });
 
     let lastStatus = 502;
     let lastErrorText = '';
-    let lastGeminiMessage = '';
+    const modelFailures: string[] = [];
 
     for (const model of GEMINI_MODELS) {
       const geminiRes = await fetch(
@@ -154,12 +154,16 @@ serve(async (req) => {
       if (!geminiRes.ok) {
         lastStatus = geminiRes.status;
         lastErrorText = await geminiRes.text().catch(() => '');
+        let parsedMessage = '';
         try {
           const parsedErr = JSON.parse(lastErrorText);
-          lastGeminiMessage = parsedErr?.error?.message || '';
+          parsedMessage = parsedErr?.error?.message || '';
         } catch {
-          lastGeminiMessage = '';
+          parsedMessage = '';
         }
+        modelFailures.push(
+          parsedMessage ? `${model} (${lastStatus}): ${parsedMessage}` : `${model} (${lastStatus})`
+        );
         console.error(`[gemini-ai] ${model} failed:`, lastStatus, lastErrorText);
         if (lastStatus === 404 || lastStatus === 429 || lastStatus === 503) {
           continue;
@@ -169,7 +173,10 @@ serve(async (req) => {
 
       const geminiData = await geminiRes.json();
       const explanation =
-        geminiData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+        geminiData?.candidates?.[0]?.content?.parts
+          ?.map((p: { text?: string }) => p?.text || '')
+          .join('')
+          .trim() || null;
 
       if (explanation) {
         return jsonResponse({
@@ -183,8 +190,8 @@ serve(async (req) => {
 
     return jsonResponse(
       {
-        error: lastGeminiMessage
-          ? `Upstream Gemini API error (${lastStatus}): ${lastGeminiMessage}`
+        error: modelFailures.length > 0
+          ? `Upstream Gemini API error (${lastStatus}): ${modelFailures.join(' | ')}`
           : `Upstream Gemini API error (${lastStatus})`,
       },
       502

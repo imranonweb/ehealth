@@ -101,7 +101,7 @@ export const aiService = {
             explanation: data.explanation,
             disclaimer: data.disclaimer || DISCLAIMER,
             source: 'gemini',
-            model: data.model || 'gemini-2.5-flash',
+            model: data.model || 'gemini-3.8-flash',
             isUnavailable: false,
             errorReason: null,
           };
