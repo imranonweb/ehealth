@@ -4,6 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') || '*';
 const MAX_INPUT_CHARS = 2000;
 const ALLOWED_ACTIONS = new Set(['explain_term', 'explain_prescription', 'explain_report']);
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
@@ -52,9 +53,14 @@ serve(async (req) => {
   }
 
   try {
-    const authHeader = req.headers.get('Authorization');
+    const authHeader = req.headers.get('Authorization') || req.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return jsonResponse({ error: 'Unauthorized: missing bearer token' }, 401);
+    }
+
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    if (!token) {
+      return jsonResponse({ error: 'Unauthorized: empty bearer token' }, 401);
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -64,12 +70,15 @@ serve(async (req) => {
     }
 
     const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: userData, error: authError } = await supabaseClient.auth.getUser();
+    const { data: userData, error: authError } = await supabaseClient.auth.getUser(token);
     if (authError || !userData?.user) {
-      return jsonResponse({ error: 'Unauthorized: invalid or expired session' }, 401);
+      return jsonResponse(
+        { error: `Unauthorized: ${authError?.message || 'invalid or expired session'}` },
+        401
+      );
     }
 
     const body = await req.json().catch(() => null);
@@ -99,7 +108,7 @@ serve(async (req) => {
 
     const apiKey = Deno.env.get('GEMINI_API_KEY');
     if (!apiKey) {
-      return jsonResponse({ error: 'Live AI service is not configured on the server' }, 503);
+      return jsonResponse({ error: 'GEMINI_API_KEY is not configured in Supabase Secrets' }, 503);
     }
 
     const userPrompt =
@@ -109,51 +118,66 @@ serve(async (req) => {
         ? `Please explain these prescription instructions for a patient without altering doses:\n\n${input}`
         : `Please explain these diagnostic report findings for a patient without diagnosing:\n\n${input}`;
 
-    const geminiRes = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
+    const requestPayload = JSON.stringify({
+      system_instruction: {
+        parts: [{ text: buildSystemInstruction(action, language) }],
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: userPrompt }],
         },
-        body: JSON.stringify({
-          system_instruction: {
-            parts: [{ text: buildSystemInstruction(action, language) }],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: userPrompt }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 512,
-          },
-        }),
-      }
-    );
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text().catch(() => '');
-      console.error('[gemini-ai] Upstream Gemini error:', geminiRes.status, errText);
-      return jsonResponse({ error: 'Upstream AI explanation service failed' }, 502);
-    }
-
-    const geminiData = await geminiRes.json();
-    const explanation =
-      geminiData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
-
-    if (!explanation) {
-      return jsonResponse({ error: 'Upstream AI returned an empty response' }, 502);
-    }
-
-    return jsonResponse({
-      explanation,
-      disclaimer:
-        'Educational assistance only. Always verify with a qualified healthcare professional.',
+      ],
+      generationConfig: {
+        temperature: 0.25,
+        maxOutputTokens: 512,
+      },
     });
+
+    let lastStatus = 502;
+    let lastErrorText = '';
+
+    for (const model of GEMINI_MODELS) {
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: requestPayload,
+        }
+      );
+
+      if (!geminiRes.ok) {
+        lastStatus = geminiRes.status;
+        lastErrorText = await geminiRes.text().catch(() => '');
+        console.error(`[gemini-ai] ${model} failed:`, lastStatus, lastErrorText);
+        if (lastStatus === 404 || lastStatus === 429 || lastStatus === 503) {
+          continue;
+        }
+        break;
+      }
+
+      const geminiData = await geminiRes.json();
+      const explanation =
+        geminiData?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+
+      if (explanation) {
+        return jsonResponse({
+          explanation,
+          model,
+          disclaimer:
+            'Educational assistance only. Always verify with a qualified healthcare professional.',
+        });
+      }
+    }
+
+    return jsonResponse(
+      { error: `Upstream Gemini API error (${lastStatus})` },
+      502
+    );
   } catch (err) {
     console.error('[gemini-ai] Edge Function Error:', err);
     return jsonResponse({ error: 'Unexpected AI service error' }, 500);

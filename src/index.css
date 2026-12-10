@@ -262,13 +262,18 @@ h1, h2, h3, h4, h5, h6 {
   animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.dashboard-container .stat-card {
+  border-radius: var(--radius-xl);
+  background-color: var(--md-surface-container-low);
+}
+
 .page-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  margin-bottom: var(--sp-6);
+  margin-bottom: var(--sp-5);
 }
 
 /* Grids */
@@ -304,7 +309,7 @@ h1, h2, h3, h4, h5, h6 {
 .card {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
   position: relative;

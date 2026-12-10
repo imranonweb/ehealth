@@ -38,8 +38,8 @@ export function Sidebar({ role, profile, isOpen, onClose, pendingConsentCount = 
 
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <Link to="/" aria-label="E-Health Home" style={{ display: 'flex', flexDirection: 'column', gap: 4, textDecoration: 'none' }}>
-            <BrandLogo size={30} />
+          <Link to="/" aria-label="E-Health Home" style={{ display: 'flex', flexDirection: 'column', gap: 5, textDecoration: 'none', minWidth: 0 }}>
+            <BrandLogo size={32} />
             <div className="sidebar-brand-role">{t(`role.${role}`, config.label)}</div>
           </Link>
           <button

@@ -201,6 +201,8 @@ export const bn = {
   'auth.passwordLabel': 'পাসওয়ার্ড',
   'auth.forgotPw': 'পাসওয়ার্ড ভুলে গেছেন?',
   'auth.signInBtn': 'সাইন ইন',
+  'auth.continueWithGoogle': 'Google দিয়ে চালিয়ে যান',
+  'auth.orEmail': 'অথবা ইমেইল ব্যবহার করুন',
   'auth.createAccountTitle': 'রোগী অ্যাকাউন্ট তৈরি করুন',
   'auth.createAccountSub': 'আপনার স্থায়ী হেলথ আইডি (`P-XXXXXXXX`) নিন এবং নিজের চিকিৎসা তথ্যের পূর্ণ নিয়ন্ত্রণ রাখুন।',
 

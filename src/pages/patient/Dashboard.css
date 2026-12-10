@@ -13,8 +13,8 @@
 }
 
 .identity-card {
-  padding: var(--sp-3) var(--sp-4);
-  background-color: var(--bg-surface);
+  padding: 14px 16px;
+  background-color: var(--md-surface-container-low);
   border-radius: var(--radius-xl);
   display: flex;
   flex-direction: column;
@@ -67,11 +67,11 @@
 .stat-card-link { text-decoration: none; }
 
 .patient-dashboard .stat-card {
-  padding: var(--sp-3) var(--sp-4);
+  padding: 14px 16px;
   display: flex;
   align-items: center;
   gap: 12px;
-  background-color: var(--bg-surface);
+  background-color: var(--md-surface-container-low);
   border-radius: var(--radius-xl);
 }
 
@@ -159,8 +159,8 @@
 */
 .dashboard-main-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--sp-5);
   align-items: start;
 }
 

@@ -1,12 +1,13 @@
 import { Search, Menu, LogOut, User } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { getInitials } from '../../lib/utils';
-import { ROLES } from '../../lib/permissions';
+import { ROLES, getDefaultRoute } from '../../lib/permissions';
 import { ThemeSwitcher } from '../ui/ThemeSwitcher';
 import { LanguageSwitcher } from '../ui/LanguageSwitcher';
+import { BrandLogo } from '../common/BrandLogo';
 import './Navbar.css';
 
 export function Navbar({ role, profile, onMenuClick }) {
@@ -79,6 +80,10 @@ export function Navbar({ role, profile, onMenuClick }) {
       <button type="button" className="navbar-menu-btn" onClick={onMenuClick} aria-label="Open navigation menu">
         <Menu size={20} />
       </button>
+
+      <Link to={getDefaultRoute(role)} className="navbar-mobile-brand" aria-label="E-Health Home">
+        <BrandLogo compact size={30} />
+      </Link>
 
       <form className="navbar-search" onSubmit={handleGlobalSearch} role="search">
         <Search size={15} className="navbar-search-icon" />

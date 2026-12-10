@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Sparkles, Pill, FlaskConical, AlertTriangle, Search, BookOpen, Lock, Info
+  Sparkles, Pill, FlaskConical, AlertTriangle, Search, BookOpen, Lock, Info, CheckCircle2
 } from 'lucide-react';
 import { aiService } from '../../services/aiService';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -42,16 +42,20 @@ export function PatientAiAssistant() {
   const [termResult, setTermResult] = useState(null);
   const [inputText, setInputText] = useState('');
   const [explanationOutput, setExplanationOutput] = useState(null);
-  const [aiStatus, setAiStatus] = useState({ source: null, isUnavailable: false });
+  const [aiStatus, setAiStatus] = useState({ source: null, isUnavailable: false, errorReason: null });
   const [loading, setLoading] = useState(false);
 
   const handleLookupTerm = async (termObj) => {
     setQueryTerm(termObj.term);
     setLoading(true);
-    setAiStatus({ source: null, isUnavailable: false });
+    setAiStatus({ source: null, isUnavailable: false, errorReason: null });
     try {
       const res = await aiService.explainMedicalContent({ action: 'explain_term', term: termObj.term, language });
-      setAiStatus({ source: res.source, isUnavailable: Boolean(res.isUnavailable) });
+      setAiStatus({
+        source: res.source,
+        isUnavailable: Boolean(res.isUnavailable),
+        errorReason: res.errorReason || null,
+      });
       setTermResult({
         term: termObj.term,
         meaning: res.explanation || termObj.meaning,
@@ -69,10 +73,14 @@ export function PatientAiAssistant() {
     if (!queryTerm.trim()) return;
 
     setLoading(true);
-    setAiStatus({ source: null, isUnavailable: false });
+    setAiStatus({ source: null, isUnavailable: false, errorReason: null });
     try {
       const res = await aiService.explainMedicalContent({ action: 'explain_term', term: queryTerm.trim(), language });
-      setAiStatus({ source: res.source, isUnavailable: Boolean(res.isUnavailable) });
+      setAiStatus({
+        source: res.source,
+        isUnavailable: Boolean(res.isUnavailable),
+        errorReason: res.errorReason || null,
+      });
       setTermResult({
         term: queryTerm.trim(),
         meaning: res.explanation,
@@ -88,11 +96,15 @@ export function PatientAiAssistant() {
   const handleGenerateExplanation = async () => {
     if (!inputText.trim()) return;
     setLoading(true);
-    setAiStatus({ source: null, isUnavailable: false });
+    setAiStatus({ source: null, isUnavailable: false, errorReason: null });
     try {
       const action = selectedTool === 'prescription' ? 'explain_prescription' : 'explain_report';
       const res = await aiService.explainMedicalContent({ action, text: inputText.trim(), language });
-      setAiStatus({ source: res.source, isUnavailable: Boolean(res.isUnavailable) });
+      setAiStatus({
+        source: res.source,
+        isUnavailable: Boolean(res.isUnavailable),
+        errorReason: res.errorReason || null,
+      });
       setExplanationOutput(res.explanation);
     } finally {
       setLoading(false);
@@ -145,7 +157,29 @@ export function PatientAiAssistant() {
         </div>
       </div>
 
-      {/* Offline / Glossary Mode Notice */}
+      {/* Live Gemini Status or Offline Glossary Banner */}
+      {aiStatus.source === 'gemini' && (
+        <div
+          className="card"
+          role="status"
+          style={{
+            padding: '12px 16px',
+            marginBottom: 'var(--sp-5)',
+            backgroundColor: 'var(--color-success-bg)',
+            border: '1px solid rgba(5, 150, 105, 0.25)',
+            borderRadius: 'var(--radius-md)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <CheckCircle2 size={18} color="var(--color-success)" style={{ flexShrink: 0 }} />
+          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+            Live Gemini AI Connected
+          </span>
+        </div>
+      )}
+
       {(aiStatus.source === 'offline' || aiStatus.source === 'dictionary') && (
         <div
           className="card"
@@ -154,17 +188,24 @@ export function PatientAiAssistant() {
             padding: '12px 16px',
             marginBottom: 'var(--sp-5)',
             backgroundColor: 'var(--color-blue-bg)',
-            border: '1px solid rgba(37, 99, 235, 0.25)',
+            border: '1px solid rgba(2, 132, 199, 0.25)',
             borderRadius: 'var(--radius-md)',
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
             gap: 10,
           }}
         >
-          <Info size={18} color="var(--color-blue)" style={{ flexShrink: 0 }} />
-          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-            {t('ai.offlineBanner')}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Info size={18} color="var(--color-blue)" style={{ flexShrink: 0 }} />
+            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              {t('ai.offlineBanner')}
+            </span>
+          </div>
+          {aiStatus.errorReason && (
+            <span className="caption">({aiStatus.errorReason})</span>
+          )}
         </div>
       )}
 

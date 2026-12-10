@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Activity, AlertCircle, Loader2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { getDefaultRoute } from '../../lib/permissions';
 
 export function AuthCallback() {
   const [searchParams] = useSearchParams();
@@ -31,12 +32,14 @@ export function AuthCallback() {
       }
 
       try {
+        let activeSession = null;
         if (code) {
-          const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+          const { data: exchangeData, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
           if (exchangeError) {
-            setError(exchangeError.message || 'Email verification failed. The link may have expired.');
+            setError(exchangeError.message || 'Authentication failed. The link may have expired.');
             return;
           }
+          activeSession = exchangeData?.session || null;
         } else if (accessToken) {
           // Implicit flow already established session via detectSessionInUrl
           const { data: { session }, error: sessErr } = await supabase.auth.getSession();
@@ -44,12 +47,32 @@ export function AuthCallback() {
             setError(sessErr?.message || 'Unable to verify authentication session.');
             return;
           }
+          activeSession = session;
         } else {
-          setError('No verification code found in the link. Please request a new confirmation email.');
+          setError('No verification code found in the link. Please try signing in again.');
           return;
         }
 
-        // Sign out immediately — email is confirmed; user signs in deliberately on /login
+        if (!activeSession) {
+          const { data: { session } } = await supabase.auth.getSession();
+          activeSession = session;
+        }
+
+        const provider = activeSession?.user?.app_metadata?.provider;
+        if (provider && provider !== 'email' && activeSession?.user?.id) {
+          // OAuth sign-in (e.g. Google): keep session active and route directly to portal
+          const { data: prof } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', activeSession.user.id)
+            .maybeSingle();
+
+          const userRole = prof?.role || 'patient';
+          navigate(getDefaultRoute(userRole), { replace: true });
+          return;
+        }
+
+        // Email confirmation link: sign out and let user sign in deliberately on /login
         await supabase.auth.signOut();
 
         navigate('/login', {

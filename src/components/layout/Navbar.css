@@ -30,11 +30,21 @@
   cursor: pointer;
 }
 
+.navbar-mobile-brand {
+  display: none;
+  align-items: center;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
 @media (max-width: 1024px) {
   .navbar-menu-btn {
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+  .navbar-mobile-brand {
+    display: inline-flex;
   }
 }
 

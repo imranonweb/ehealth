@@ -170,6 +170,18 @@ export function AuthProvider({ children }) {
     return { ...data, role: p?.role || null };
   }, [fetchProfile]);
 
+  /* ── Google OAuth Sign In ───────────────────────────── */
+  const signInWithGoogle = useCallback(async () => {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (error) throw error;
+    return data;
+  }, []);
+
   /* ── Sign Up ───────────────────────────────────────── */
   const signUp = useCallback(async (email, password, metadata = {}) => {
     const { data, error } = await supabase.auth.signUp({
@@ -250,6 +262,7 @@ export function AuthProvider({ children }) {
     profileError,
     loading,
     signIn,
+    signInWithGoogle,
     signUp,
     signOut,
     resetPassword,
@@ -263,6 +276,7 @@ export function AuthProvider({ children }) {
     profileError,
     loading,
     signIn,
+    signInWithGoogle,
     signUp,
     signOut,
     resetPassword,

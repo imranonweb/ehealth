@@ -43,9 +43,9 @@ function findGlossaryMatch(input) {
 
 export const aiService = {
   /**
-   * Request a safe educational explanation via the hardened Edge Function.
-   * When live AI is offline, only matches exact medical terms/abbreviations
-   * against the local dictionary; never fabricates reassuring clinical prose.
+   * Request a safe educational explanation via the live Supabase `gemini-ai` Edge Function
+   * with an explicit session JWT header. Falls back to the local medical glossary only when
+   * live AI is unavailable, never fabricating reassuring clinical prose.
    */
   async explainMedicalContent({ action = 'explain_term', term, text, language = 'en' }) {
     const targetInput = (action === 'explain_term' ? term : text) || '';
@@ -57,13 +57,20 @@ export const aiService = {
         disclaimer: DISCLAIMER,
         source: 'offline',
         isUnavailable: true,
+        errorReason: null,
       };
     }
 
-    if (isSupabaseConfigured) {
+    let errorReason = null;
+
+    if (isSupabaseConfigured && supabase) {
       try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+
         const { data, error } = await supabase.functions.invoke('gemini-ai', {
           body: { action, term, text, language },
+          headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
         });
 
         if (!error && data?.explanation) {
@@ -71,10 +78,15 @@ export const aiService = {
             explanation: data.explanation,
             disclaimer: data.disclaimer || DISCLAIMER,
             source: 'gemini',
+            model: data.model || 'gemini-2.5-flash',
             isUnavailable: false,
+            errorReason: null,
           };
         }
+
+        errorReason = error?.message || data?.error || 'Edge Function unavailable';
       } catch (err) {
+        errorReason = err?.message || 'Unable to reach live AI service';
         console.warn('[aiService] Live AI edge function unavailable, checking local glossary:', err);
       }
     }
@@ -87,6 +99,7 @@ export const aiService = {
           disclaimer: DISCLAIMER,
           source: 'dictionary',
           isUnavailable: false,
+          errorReason,
         };
       }
     }
@@ -96,6 +109,7 @@ export const aiService = {
       disclaimer: DISCLAIMER,
       source: 'offline',
       isUnavailable: true,
+      errorReason,
     };
   },
 };

@@ -201,6 +201,8 @@ export const en = {
   'auth.passwordLabel': 'Password',
   'auth.forgotPw': 'Forgot password?',
   'auth.signInBtn': 'Sign In',
+  'auth.continueWithGoogle': 'Continue with Google',
+  'auth.orEmail': 'or continue with email',
   'auth.createAccountTitle': 'Create Patient Account',
   'auth.createAccountSub': 'Receive a universal Health ID (`P-XXXXXXXX`) and full consent control over your clinical records.',
 
