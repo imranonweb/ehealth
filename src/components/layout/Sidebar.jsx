@@ -38,9 +38,8 @@ export function Sidebar({ role, profile, isOpen, onClose, pendingConsentCount = 
 
       <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <Link to="/" aria-label="E-Health Home" style={{ display: 'flex', flexDirection: 'column', gap: 5, textDecoration: 'none', minWidth: 0 }}>
+          <Link to="/" aria-label="E-Health Home" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', minWidth: 0 }}>
             <BrandLogo size={32} />
-            <div className="sidebar-brand-role">{t(`role.${role}`, config.label)}</div>
           </Link>
           <button
             type="button"
@@ -54,7 +53,7 @@ export function Sidebar({ role, profile, isOpen, onClose, pendingConsentCount = 
 
         <div className="sidebar-scroll">
           <div className="sidebar-group">
-            <div className="sidebar-group-label">{t('nav.navigation')}</div>
+            <div className="sidebar-group-label">{t(`role.${role}`, config.label)}</div>
             <nav className="sidebar-nav" role="navigation" aria-label="Main navigation">
               {config.sidebar.map((item) => {
                 const Icon = item.icon;
