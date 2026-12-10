@@ -3,54 +3,63 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  /* ── Light Theme Tokens (Botanical Clinical / Soft Medical) ─────────── */
-  --bg-app: #F6F8F7;
+  /* ── Light Theme Tokens (Material You M3 Botanical Teal & Sage) ─────── */
+  --bg-app: #F4FAF7;
   --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #FFFFFF;
-  --bg-surface-muted: #EDF2F0;
-  --bg-surface-hover: #E5ECE9;
-  --bg-surface-sunken: #DCE5E1;
+  --bg-surface-elevated: #EDF5F1;
+  --bg-surface-muted: #E7F0EC;
+  --bg-surface-hover: #DFEAE5;
+  --bg-surface-sunken: #D3E1DB;
 
-  --text-primary: #10211E;
-  --text-secondary: #435753;
-  --text-muted: #5F736F;
+  --text-primary: #0F1F1C;
+  --text-secondary: #3E524E;
+  --text-muted: #5A706B;
   --text-inverse: #FFFFFF;
 
-  --border-default: #DCE5E1;
-  --border-subtle: #EDF2F0;
-  --border-strong: #C3D2CC;
+  --border-default: #D5E3DC;
+  --border-subtle: #E8F1EC;
+  --border-strong: #B9CCC4;
 
-  --accent: #0F766E;
-  --accent-hover: #115E59;
-  --accent-subtle: rgba(15, 118, 110, 0.09);
-  --accent-text: #0F766E;
+  --accent: #006A60;
+  --accent-hover: #005048;
+  --accent-subtle: rgba(0, 106, 96, 0.10);
+  --accent-text: #006A60;
+
+  /* Material You Tonal Containers */
+  --md-primary-container: #9DF2E4;
+  --md-on-primary-container: #00201C;
+  --md-secondary-container: #CCE8E1;
+  --md-on-secondary-container: #06201C;
+  --md-tertiary-container: #CFE5FF;
+  --md-on-tertiary-container: #001D33;
+  --md-surface-container-low: #F8FCFA;
 
   --color-blue: #0284C7;
-  --color-blue-bg: rgba(2, 132, 199, 0.09);
+  --color-blue-bg: rgba(2, 132, 199, 0.10);
   --color-purple: #6D28D9;
-  --color-purple-bg: rgba(109, 40, 217, 0.08);
-  --color-teal: #0F766E;
-  --color-teal-bg: rgba(15, 118, 110, 0.10);
+  --color-purple-bg: rgba(109, 40, 217, 0.09);
+  --color-teal: #006A60;
+  --color-teal-bg: rgba(0, 106, 96, 0.10);
   --color-success: #15803D;
-  --color-success-bg: rgba(21, 128, 61, 0.09);
+  --color-success-bg: rgba(21, 128, 61, 0.10);
   --color-warning: #B45309;
-  --color-warning-bg: rgba(180, 83, 9, 0.09);
+  --color-warning-bg: rgba(180, 83, 9, 0.10);
   --color-danger: #DC2626;
-  --color-danger-bg: rgba(220, 38, 38, 0.09);
+  --color-danger-bg: rgba(220, 38, 38, 0.10);
 
   /* Glassmorphism & Soft Medical Gradients */
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(15, 118, 110, 0.14);
-  --gradient-medical: linear-gradient(135deg, #F0FDFA 0%, #ECFDF5 52%, #F8FAF9 100%);
-  --gradient-soft-teal: linear-gradient(135deg, #E6F7F4 0%, #ECFDF5 100%);
-  --gradient-soft-sky: linear-gradient(135deg, #F0F9FF 0%, #ECFEFF 100%);
+  --glass-bg: rgba(255, 255, 255, 0.80);
+  --glass-border: rgba(0, 106, 96, 0.14);
+  --gradient-medical: linear-gradient(135deg, #E8FBF7 0%, #EEF9F2 55%, #F8FCFA 100%);
+  --gradient-soft-teal: linear-gradient(135deg, #E0F5F0 0%, #EDF8F4 100%);
+  --gradient-soft-sky: linear-gradient(135deg, #EBF5FF 0%, #EEF9FB 100%);
 
   /* Elevation & Shadows */
-  --shadow-xs: 0 1px 2px rgba(16, 33, 30, 0.04);
-  --shadow-sm: 0 2px 6px rgba(16, 33, 30, 0.05), 0 1px 2px rgba(16, 33, 30, 0.03);
-  --shadow-md: 0 8px 20px -4px rgba(16, 33, 30, 0.07), 0 2px 6px -2px rgba(16, 33, 30, 0.03);
-  --shadow-lg: 0 18px 36px -8px rgba(16, 33, 30, 0.09), 0 6px 12px -4px rgba(16, 33, 30, 0.04);
-  --shadow-xl: 0 24px 48px -12px rgba(16, 33, 30, 0.14), 0 10px 16px -6px rgba(16, 33, 30, 0.05);
+  --shadow-xs: 0 1px 2px rgba(15, 31, 28, 0.04);
+  --shadow-sm: 0 2px 6px rgba(15, 31, 28, 0.05), 0 1px 2px rgba(15, 31, 28, 0.03);
+  --shadow-md: 0 8px 20px -4px rgba(15, 31, 28, 0.07), 0 2px 6px -2px rgba(15, 31, 28, 0.03);
+  --shadow-lg: 0 18px 36px -8px rgba(15, 31, 28, 0.09), 0 6px 12px -4px rgba(15, 31, 28, 0.04);
+  --shadow-xl: 0 24px 48px -12px rgba(15, 31, 28, 0.14), 0 10px 16px -6px rgba(15, 31, 28, 0.05);
 
   /* Spacing Scale */
   --sp-1: 4px;
@@ -63,12 +72,12 @@
   --sp-10: 40px;
   --sp-12: 48px;
 
-  /* Border Radii (Spacious Soft Medical Curves) */
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
-  --radius-xl: 24px;
+  /* Border Radii (Material You 28px Extra-Large Surface Language) */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
   --radius-2xl: 32px;
   --radius-full: 9999px;
 
@@ -83,48 +92,56 @@
   --navbar-height: 64px;
 }
 
-/* ── Dark Theme Tokens (Deep Pine-Slate, No AI Navy Blue) ───────────────── */
+/* ── Dark Theme Tokens (Material You Deep Pine-Slate) ────────────────────── */
 [data-theme="dark"],
 html.dark {
-  --bg-app: #0B1312;
-  --bg-surface: #121D1B;
-  --bg-surface-elevated: #172523;
-  --bg-surface-muted: #1B2B28;
-  --bg-surface-hover: #213430;
-  --bg-surface-sunken: #243834;
+  --bg-app: #0E1513;
+  --bg-surface: #161E1C;
+  --bg-surface-elevated: #1D2624;
+  --bg-surface-muted: #1A2320;
+  --bg-surface-hover: #242E2B;
+  --bg-surface-sunken: #283431;
 
-  --text-primary: #F2F7F6;
-  --text-secondary: #A9BCB8;
-  --text-muted: #8FA6A1;
-  --text-inverse: #0B1312;
+  --text-primary: #ECF3F0;
+  --text-secondary: #ADC0BB;
+  --text-muted: #90A6A0;
+  --text-inverse: #003731;
 
-  --border-default: #253935;
-  --border-subtle: #1B2C29;
-  --border-strong: #324B46;
+  --border-default: #263532;
+  --border-subtle: #1D2926;
+  --border-strong: #364944;
 
-  --accent: #14B8A6;
-  --accent-hover: #2DD4BF;
-  --accent-subtle: rgba(20, 184, 166, 0.14);
-  --accent-text: #2DD4BF;
+  --accent: #80D5C8;
+  --accent-hover: #9DF2E4;
+  --accent-subtle: rgba(128, 213, 200, 0.14);
+  --accent-text: #80D5C8;
 
-  --color-blue: #38BDF8;
-  --color-blue-bg: rgba(56, 189, 248, 0.12);
-  --color-purple: #A78BFA;
-  --color-purple-bg: rgba(167, 139, 250, 0.12);
-  --color-teal: #2DD4BF;
-  --color-teal-bg: rgba(45, 212, 191, 0.14);
-  --color-success: #4ADE80;
-  --color-success-bg: rgba(74, 222, 128, 0.12);
-  --color-warning: #FBBF24;
-  --color-warning-bg: rgba(251, 191, 36, 0.12);
-  --color-danger: #F87171;
-  --color-danger-bg: rgba(248, 113, 113, 0.12);
+  --md-primary-container: #005048;
+  --md-on-primary-container: #9DF2E4;
+  --md-secondary-container: #334B47;
+  --md-on-secondary-container: #CCE8E1;
+  --md-tertiary-container: #2E4860;
+  --md-on-tertiary-container: #CFE5FF;
+  --md-surface-container-low: #141C1A;
 
-  --glass-bg: rgba(18, 29, 27, 0.76);
-  --glass-border: rgba(45, 212, 191, 0.16);
-  --gradient-medical: linear-gradient(135deg, #0D1B1A 0%, #102320 55%, #0B1312 100%);
-  --gradient-soft-teal: linear-gradient(135deg, #102522 0%, #122820 100%);
-  --gradient-soft-sky: linear-gradient(135deg, #0F2229 0%, #112628 100%);
+  --color-blue: #67D3F5;
+  --color-blue-bg: rgba(103, 211, 245, 0.12);
+  --color-purple: #B8A5FF;
+  --color-purple-bg: rgba(184, 165, 255, 0.12);
+  --color-teal: #80D5C8;
+  --color-teal-bg: rgba(128, 213, 200, 0.14);
+  --color-success: #7EE09A;
+  --color-success-bg: rgba(126, 224, 154, 0.12);
+  --color-warning: #FCD34D;
+  --color-warning-bg: rgba(252, 211, 77, 0.12);
+  --color-danger: #FCA5A5;
+  --color-danger-bg: rgba(252, 165, 165, 0.12);
+
+  --glass-bg: rgba(22, 30, 28, 0.80);
+  --glass-border: rgba(128, 213, 200, 0.16);
+  --gradient-medical: linear-gradient(135deg, #102421 0%, #142720 55%, #0E1513 100%);
+  --gradient-soft-teal: linear-gradient(135deg, #132824 0%, #152B23 100%);
+  --gradient-soft-sky: linear-gradient(135deg, #13232D 0%, #14282A 100%);
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -330,8 +347,8 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1;
-  padding: 10px 16px;
-  border-radius: var(--radius-md);
+  padding: 10px 20px;
+  border-radius: var(--radius-full);
   border: 1px solid transparent;
   cursor: pointer;
   text-decoration: none;
@@ -356,38 +373,38 @@ h1, h2, h3, h4, h5, h6 {
   pointer-events: none;
 }
 
-/* Button Variants */
+/* Material You Pill Button Variants */
 .btn-primary {
-  background-color: #0F766E;
+  background-color: #006A60;
   color: #FFFFFF;
-  border-color: #0F766E;
+  border-color: #006A60;
   box-shadow: var(--shadow-xs);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #115E59;
-  border-color: #115E59;
+  background-color: #005048;
+  border-color: #005048;
   box-shadow: var(--shadow-sm);
 }
 
 [data-theme="dark"] .btn-primary,
 html.dark .btn-primary {
-  background-color: #14B8A6;
-  color: #042F2E;
-  border-color: #14B8A6;
+  background-color: #80D5C8;
+  color: #003731;
+  border-color: #80D5C8;
 }
 
 [data-theme="dark"] .btn-primary:hover:not(:disabled),
 html.dark .btn-primary:hover:not(:disabled) {
-  background-color: #2DD4BF;
-  border-color: #2DD4BF;
-  color: #042F2E;
+  background-color: #9DF2E4;
+  border-color: #9DF2E4;
+  color: #003731;
 }
 
 .btn-secondary {
-  background-color: var(--bg-surface-muted);
-  color: var(--text-primary);
-  border-color: var(--border-default);
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border-color: transparent;
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -1588,4 +1605,57 @@ html[lang="bn"] .label {
     bottom: 24px;
     width: auto;
   }
+}
+
+/* ── Material You Horizontal Sliding Cards ──────────────────────────────── */
+.sliding-track {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 4px;
+  padding: 4px 2px 14px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.sliding-track::-webkit-scrollbar {
+  display: none;
+}
+
+.sliding-card {
+  flex: 0 0 85%;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 640px) {
+  .sliding-card {
+    flex: 0 0 calc(50% - 10px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .sliding-card {
+    flex: 0 0 calc(33.333% - 12px);
+  }
+}
+
+.slide-nav-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-default);
+  background-color: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--transition-fast), background-color var(--transition-fast);
+}
+
+.slide-nav-btn:hover {
+  background-color: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  transform: scale(1.04);
 }

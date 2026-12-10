@@ -9,6 +9,7 @@ import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { PublicFooter } from '../../components/layout/PublicFooter';
 import { TelemedicineHeroIllustration } from '../../components/illustrations/TelemedicineHeroIllustration';
 import { AppointmentBookingModal } from '../../components/appointments/AppointmentBookingModal';
+import { SlidingCarousel } from '../../components/ui/SlidingCarousel';
 import {
   CURATED_DOCTORS,
   DOCTOR_SPECIALTIES,
@@ -147,9 +148,8 @@ export function Landing() {
   const [docMode, setDocMode] = useState('all');
   const [doctors, setDoctors] = useState(CURATED_DOCTORS);
 
-  // Interactive tips, testimonial carousel & FAQ accordion
+  // Interactive tips & FAQ accordion
   const [tipIndex, setTipIndex] = useState(0);
-  const [testimonialIndex, setTestimonialIndex] = useState(0);
   const [openFaq, setOpenFaq] = useState(0);
 
   useEffect(() => {
@@ -195,7 +195,6 @@ export function Landing() {
   };
 
   const currentTip = HEALTH_TIPS[tipIndex];
-  const currentTestimonial = TESTIMONIALS[testimonialIndex];
 
   return (
     <div className="landing-page">
@@ -425,71 +424,25 @@ export function Landing() {
           </div>
         </section>
 
-        {/* ── 3. Doctor Search with Filters & Spotlight Cards ──────────────── */}
+        {/* ── 3. Doctor Search with Filters & Sliding Spotlight Cards ──────── */}
         <section id="doctors" className="bento-section">
           <div className="container">
-            <div className="bento-section-header split">
-              <div>
-                <span className="section-eyebrow">
+            <SlidingCarousel
+              eyebrow={
+                <>
                   <Stethoscope size={14} /> Specialist Directory
-                </span>
-                <h2 className="section-display-title">Find &amp; Book Trusted Doctors</h2>
-              </div>
-              <Link to="/doctors" className="btn btn-secondary btn-sm">
-                Full Doctor Directory <ArrowRight size={14} />
-              </Link>
-            </div>
-
-            {/* Search + Filters */}
-            <div className="doctor-filter-toolbar">
-              <div className="doctor-filter-toolbar-top">
-                <div style={{ position: 'relative', flex: 1 }}>
-                  <Search size={16} className="input-icon" />
-                  <input
-                    type="search"
-                    className="input has-icon"
-                    placeholder="Filter specialists by name, hospital, or department..."
-                    aria-label="Filter specialists"
-                    value={docSearch}
-                    onChange={(e) => setDocSearch(e.target.value)}
-                  />
-                </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                  {[
-                    { id: 'all', label: 'All Modes' },
-                    { id: 'telemedicine', label: 'Telemedicine' },
-                    { id: 'in_person', label: 'In-Person' },
-                  ].map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`filter-pill-btn ${docMode === m.id ? 'active' : ''}`}
-                      onClick={() => setDocMode(m.id)}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="filter-pills-row" role="group" aria-label="Filter by medical specialty">
-                {DOCTOR_SPECIALTIES.map((spec) => (
-                  <button
-                    key={spec}
-                    type="button"
-                    className={`filter-pill-btn ${docSpecialty === spec ? 'active' : ''}`}
-                    onClick={() => setDocSpecialty(spec)}
-                  >
-                    {spec}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Doctor Spotlight Cards */}
-            <div className="doctors-spotlight-grid">
+                </>
+              }
+              title="Find & Book Trusted Doctors"
+              ariaLabel="Specialist doctors sliding cards"
+              action={
+                <Link to="/doctors" className="btn btn-secondary btn-sm">
+                  Full Directory <ArrowRight size={14} />
+                </Link>
+              }
+            >
               {doctors.map((doc) => (
-                <article key={doc.id} className="doctor-spotlight-card">
+                <article key={doc.id} className="doctor-spotlight-card sliding-card">
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
                     <div className={`doctor-avatar-lg ${doc.tone || 'teal'}`} aria-hidden="true">
                       {doc.initials}
@@ -532,130 +485,138 @@ export function Landing() {
                   </div>
                 </article>
               ))}
+            </SlidingCarousel>
+
+            {/* Search + Filters Bar */}
+            <div className="doctor-filter-toolbar" style={{ marginTop: 16, marginBottom: 0 }}>
+              <div className="doctor-filter-toolbar-top">
+                <div style={{ position: 'relative', flex: 1 }}>
+                  <Search size={16} className="input-icon" />
+                  <input
+                    type="search"
+                    className="input has-icon"
+                    placeholder="Filter sliding doctor cards by name, hospital, or specialty..."
+                    aria-label="Filter specialists"
+                    value={docSearch}
+                    onChange={(e) => setDocSearch(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  {[
+                    { id: 'all', label: 'All Modes' },
+                    { id: 'telemedicine', label: 'Telemedicine' },
+                    { id: 'in_person', label: 'In-Person' },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`filter-pill-btn ${docMode === m.id ? 'active' : ''}`}
+                      onClick={() => setDocMode(m.id)}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="filter-pills-row" role="group" aria-label="Filter by medical specialty">
+                {DOCTOR_SPECIALTIES.map((spec) => (
+                  <button
+                    key={spec}
+                    type="button"
+                    className={`filter-pill-btn ${docSpecialty === spec ? 'active' : ''}`}
+                    onClick={() => setDocSpecialty(spec)}
+                  >
+                    {spec}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* ── 4. Services & Departments Bento Grid ─────────────────────────── */}
+        {/* ── 4. Services & Departments Sliding Cards ──────────────────────── */}
         <section className="bento-section">
           <div className="container">
-            <div className="bento-section-header">
-              <span className="section-eyebrow">Connected Care Modules</span>
-              <h2 className="section-display-title">One Medical Record. Every Department.</h2>
-              <p className="section-lead">
-                Designed around calm clarity for patients and structured provenance for physicians, diagnostic labs, and hospital teams.
-              </p>
-            </div>
-
-            <div className="services-bento-grid">
+            <SlidingCarousel
+              eyebrow="Connected Care Modules"
+              title="One Medical Record. Every Department."
+              subtitle="Swipe or slide across patient-centered care workflows powered by Material You tonal surfaces."
+              ariaLabel="Services and departments sliding cards"
+            >
               {SERVICES_BENTO.map((svc) => {
                 const Icon = svc.icon;
                 return (
-                  <div key={svc.title} className="bento-card">
-                    <div className="service-tile-icon" style={{ background: svc.bg, color: svc.color }}>
-                      <Icon size={22} aria-hidden="true" />
+                  <div key={svc.title} className="m3-service-card sliding-card">
+                    <div>
+                      <div className="service-tile-icon" style={{ background: svc.bg, color: svc.color }}>
+                        <Icon size={22} aria-hidden="true" />
+                      </div>
+                      <h3 className="h3" style={{ marginBottom: 6 }}>{svc.title}</h3>
+                      <p className="body-sm text-muted">{svc.desc}</p>
                     </div>
-                    <h3 className="h3" style={{ marginBottom: 6 }}>{svc.title}</h3>
-                    <p className="body-sm text-muted">{svc.desc}</p>
                   </div>
                 );
               })}
-            </div>
+            </SlidingCarousel>
           </div>
         </section>
 
-        {/* ── 5 & 6. Testimonials Carousel + FAQ Accordion ─────────────────── */}
+        {/* ── 5. Patient & Clinician Voices (Sliding Testimonials) ─────────── */}
         <section className="bento-section">
           <div className="container">
-            <div className="trust-faq-split">
-              {/* Testimonials Carousel */}
-              <div className="testimonial-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span className="section-eyebrow">Patient &amp; Clinician Voices</span>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      aria-label="Previous testimonial"
-                      onClick={() => setTestimonialIndex((i) => (i - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)}
-                    >
-                      <ChevronLeft size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      aria-label="Next testimonial"
-                      onClick={() => setTestimonialIndex((i) => (i + 1) % TESTIMONIALS.length)}
-                    >
-                      <ChevronRight size={15} />
-                    </button>
-                  </div>
-                </div>
-
-                <blockquote style={{ fontSize: '1.0625rem', lineHeight: 1.65, color: 'var(--text-primary)', fontWeight: 500, margin: 0 }}>
-                  &ldquo;{currentTestimonial.quote}&rdquo;
-                </blockquote>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <SlidingCarousel
+              eyebrow="Patient & Clinician Voices"
+              title="Trusted Across Patients & Care Teams"
+              ariaLabel="Testimonials sliding cards"
+            >
+              {TESTIMONIALS.map((item) => (
+                <blockquote key={item.author} className="m3-testimonial-slide sliding-card" style={{ margin: 0 }}>
+                  <p style={{ fontSize: '0.96875rem', lineHeight: 1.65, color: 'var(--text-primary)', fontWeight: 500, margin: 0 }}>
+                    &ldquo;{item.quote}&rdquo;
+                  </p>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.9375rem' }}>{currentTestimonial.author}</div>
-                    <div className="caption">{currentTestimonial.role}</div>
+                    <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--text-primary)' }}>{item.author}</div>
+                    <div className="caption">{item.role}</div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {TESTIMONIALS.map((t, idx) => (
-                      <button
-                        key={t.author}
-                        type="button"
-                        aria-label={`Show testimonial ${idx + 1}`}
-                        onClick={() => setTestimonialIndex(idx)}
+                </blockquote>
+              ))}
+            </SlidingCarousel>
+          </div>
+        </section>
+
+        {/* ── 6. FAQ Accordion ─────────────────────────────────────────────── */}
+        <section className="bento-section">
+          <div className="container">
+            <div className="bento-section-header">
+              <span className="section-eyebrow">Common Questions</span>
+              <h2 className="section-display-title">Frequently Asked Questions</h2>
+            </div>
+            <div className="faq-list">
+              {FAQS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q} className="faq-item">
+                    <button
+                      type="button"
+                      className="faq-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDown
+                        size={18}
                         style={{
-                          width: idx === testimonialIndex ? 20 : 8,
-                          height: 8,
-                          borderRadius: 'var(--radius-full)',
-                          border: 'none',
-                          cursor: 'pointer',
-                          background: idx === testimonialIndex ? 'var(--accent)' : 'var(--border-strong)',
-                          transition: 'all var(--transition-fast)',
+                          flexShrink: 0,
+                          transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform var(--transition-fast)',
                         }}
                       />
-                    ))}
+                    </button>
+                    {isOpen && <div className="faq-answer">{item.a}</div>}
                   </div>
-                </div>
-              </div>
-
-              {/* FAQ Accordion */}
-              <div>
-                <div style={{ marginBottom: 14 }}>
-                  <span className="section-eyebrow">Common Questions</span>
-                  <h2 className="h2" style={{ marginTop: 4 }}>Frequently Asked Questions</h2>
-                </div>
-                <div className="faq-list">
-                  {FAQS.map((item, idx) => {
-                    const isOpen = openFaq === idx;
-                    return (
-                      <div key={item.q} className="faq-item">
-                        <button
-                          type="button"
-                          className="faq-trigger"
-                          aria-expanded={isOpen}
-                          onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                        >
-                          <span>{item.q}</span>
-                          <ChevronDown
-                            size={18}
-                            style={{
-                              flexShrink: 0,
-                              transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                              transition: 'transform var(--transition-fast)',
-                            }}
-                          />
-                        </button>
-                        {isOpen && <div className="faq-answer">{item.a}</div>}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                );
+              })}
             </div>
           </div>
         </section>

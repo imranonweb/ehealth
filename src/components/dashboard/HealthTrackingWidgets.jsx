@@ -135,11 +135,11 @@ export function HealthTrackingWidgets({ patientId }) {
         </button>
       </div>
 
-      <div className="dashboard-stats-grid" style={{ marginBottom: 0 }}>
+      <div className="vitals-sliding-grid">
         {metrics.map((m) => {
           const Icon = m.icon;
           return (
-            <div key={m.label} className="glass-card" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div key={m.label} className="glass-card vitals-sliding-card" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ width: 32, height: 32, borderRadius: 'var(--radius-md)', background: m.toneBg, color: m.toneColor, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

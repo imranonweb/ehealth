@@ -243,3 +243,33 @@
   .patient-identity-ribbon   { grid-template-columns: 1fr; }
   .dashboard-stats-grid      { grid-template-columns: 1fr; }
 }
+
+/* ── Sliding Health Tracking Widgets (Mobile/Tablet Horizontal Snap) ─────── */
+.vitals-sliding-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3);
+}
+
+@media (max-width: 960px) {
+  .vitals-sliding-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 8px;
+    scrollbar-width: none;
+  }
+  .vitals-sliding-grid::-webkit-scrollbar {
+    display: none;
+  }
+  .vitals-sliding-card {
+    flex: 0 0 78%;
+    scroll-snap-align: start;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 960px) {
+  .vitals-sliding-card {
+    flex: 0 0 46%;
+  }
+}
